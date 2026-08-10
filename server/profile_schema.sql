@@ -29,9 +29,24 @@ alter table public.profiles
         check (length(trim(display_name)) > 0),
     add constraint profiles_comrade_code_not_blank
         check (comrade_code is null or length(trim(comrade_code)) >= 5);
-update public.profiles
-   set comrade_code = upper(substr(encode(digest(user_id::text, 'sha256'), 'hex'), 1, 5))
- where comrade_code is null;
+do $$
+declare
+    pgcrypto_schema text;
+begin
+    select n.nspname
+      into pgcrypto_schema
+      from pg_extension e
+      join pg_namespace n on n.oid = e.extnamespace
+     where e.extname = 'pgcrypto';
+
+    execute format(
+        'update public.profiles '
+        'set comrade_code = upper(substr(encode(%I.digest(user_id::text, ''sha256''), ''hex''), 1, 5)) '
+        'where comrade_code is null',
+        pgcrypto_schema
+    );
+end;
+$$;
 create unique index if not exists profiles_comrade_code_unique_idx
     on public.profiles (upper(comrade_code)) where comrade_code is not null;
 
