@@ -60,7 +60,7 @@ status and remaining scale gates are listed separately below and in
 
 ## Session behavior
 
-- [x] Fail-closed Supabase bearer verification with a bounded short-lived cache
+- [x] Fail-closed server-owned identity-session verification
 - [x] Seat-token issuance, hashing, authentication, and last-seen tracking
 - [x] Invite-code lookup and case normalization
 - [x] Lobby countdown and start transition
@@ -75,7 +75,7 @@ status and remaining scale gates are listed separately below and in
 - [x] Crash recovery with identical authoritative C-engine state
 - [x] Privacy-safe per-viewer snapshots and updates
 - [x] Device lease enforcement that rejects an active-game takeover from another device
-- [x] Production startup fails closed when Supabase auth configuration is absent
+- [x] Production startup fails closed when PostgreSQL identity storage is absent
 - [x] Atomic kick, last-seat leave/delete, abandonment, and finished-result transactions
 
 ## Flutter integration
@@ -84,4 +84,4 @@ Flutter uses the authenticated production WebSocket for gameplay revisions and r
 from its latest accepted durable revision after disconnects. Stale and duplicate frames
 cannot move client state backwards. The existing HTTP poll remains active for lobby and
 reaction metadata, which do not yet have a separate durable realtime cursor. The server
-intentionally does not dual-write the legacy Supabase session authority.
+has one authoritative PostgreSQL identity and gameplay path.

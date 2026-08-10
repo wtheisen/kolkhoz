@@ -225,21 +225,21 @@ class CompatibilityApiTests(unittest.TestCase):
         )
 
     def test_account_deletion_requires_auth_and_targets_current_user(self) -> None:
-        class Accounts:
+        class Identity:
             def __init__(self) -> None:
                 self.deleted: list[str] = []
 
-            def delete(self, user_id: str) -> None:
+            def delete_player(self, user_id: str) -> None:
                 self.deleted.append(user_id)
 
-        accounts = Accounts()
-        self.application.accounts = accounts  # type: ignore[assignment]
+        identity = Identity()
+        self.application.identity = identity  # type: ignore[assignment]
         missing, _ = self.request("DELETE", "/account")
         self.assertEqual(missing, 401)
         status, body = self.request("DELETE", "/account", bearer="host-token")
         self.assertEqual(status, 200)
         self.assertEqual(body, {"deleted": True})
-        self.assertEqual(accounts.deleted, ["host"])
+        self.assertEqual(identity.deleted, ["host"])
 
     def test_commerce_claim_is_authenticated_and_returns_entitlement(self) -> None:
         class Verifier:

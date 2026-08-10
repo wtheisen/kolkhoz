@@ -38,12 +38,9 @@ uv pip compile server/deploy/requirements.txt \
   --python-platform x86_64-manylinux_2_28 --only-binary :all:
 ```
 
-Account deletion also requires `KOLKHOZ_SUPABASE_SECRET_KEY` on the server.
-Use the project secret key (or the legacy service-role key); never copy it into
-Flutter configuration. The authenticated `DELETE /account` route permanently
-removes the Supabase user and their profile/entitlement data while retaining the
-minimal store-purchase tombstone that prevents a surrendered purchase from being
-linked to a new account.
+The authenticated `DELETE /account` route permanently removes the server-owned
+player identity and profile data while retaining the minimal store-purchase
+tombstone that prevents a surrendered purchase from being linked to a new account.
 
 Commerce claims require `APPLE_ROOT_CERTIFICATE_PATHS`, `APPLE_APP_ID`,
 `APPLE_APP_BUNDLE_ID`, and `KOLKHOZ_APPLE_FULL_GAME_PRODUCT_ID`. Keep

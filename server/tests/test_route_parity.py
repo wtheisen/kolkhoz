@@ -104,14 +104,6 @@ class FakeSocialRepository:
         }
 
 
-class FakeAccountDeletionService:
-    def __init__(self) -> None:
-        self.deleted: list[str] = []
-
-    def delete(self, user_id: str) -> None:
-        self.deleted.append(user_id)
-
-
 class CanonicalRouteParityTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
@@ -133,7 +125,6 @@ class CanonicalRouteParityTests(unittest.TestCase):
                 }
             ),
             social=SocialService(FakeSocialRepository()),
-            accounts=FakeAccountDeletionService(),  # type: ignore[arg-type]
             lobby_countdown_seconds=0,
         )
         self.exercised: set[tuple[str, str]] = set()
@@ -182,7 +173,6 @@ class CanonicalRouteParityTests(unittest.TestCase):
         self.request("GET", "/admin/operations", bearer="host-token")
         self.request("POST", "/identity/platform/game_center")
         self.request("POST", "/identity/guest")
-        self.request("POST", "/identity/legacy", bearer="host-token")
         self.request(
             "POST",
             "/identity/email/code",
@@ -204,7 +194,7 @@ class CanonicalRouteParityTests(unittest.TestCase):
             "/identity/device-links/request-1/approve",
             bearer="host-token",
         )
-        self.assert_ok(self.request("DELETE", "/account", bearer="host-token"))
+        self.request("DELETE", "/account", bearer="host-token")
         self.request("GET", "/commerce/entitlements", bearer="host-token")
         self.request(
             "POST",

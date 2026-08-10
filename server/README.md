@@ -62,17 +62,17 @@ fencing remain the final stale-owner safety boundary.
 | `tools/` | Disposable PostgreSQL schema smoke test and scale/failure harness |
 | `tests/` | Contracts, real C replay, concurrency, chaos, transport, and parity tests |
 
-Production is intended to use PostgreSQL, Redis, Supabase auth, all schemas, and
-Uvicorn. Follow `deploy/README.md`; the process entry point is:
+Production uses PostgreSQL for player identity and durable state, Redis for realtime
+coordination, all schemas, and Uvicorn. Follow `deploy/README.md`; the process entry
+point is:
 
 ```bash
 python3 -m server.kolkhoz_server.production
 ```
 
-Operators must set both `KOLKHOZ_SUPABASE_URL` and
-`KOLKHOZ_SUPABASE_PUBLISHABLE_KEY`; production startup fails closed when either is
-missing. `KOLKHOZ_SUPABASE_SECRET_KEY` is also required for the authenticated
-account-deletion endpoint and must never be exposed to the Flutter app.
+Operators must configure `DATABASE_URL`, `REDIS_URL`, and the server-owned identity
+secret. Authenticated account deletion removes the player and all server-owned
+credentials directly from PostgreSQL.
 
 The production WebSocket endpoint is:
 

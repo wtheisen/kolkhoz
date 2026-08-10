@@ -28,7 +28,7 @@ scale, not proof of a particular concurrent-player count.
 `server.tools.scale_harness` provides two deliberately separate forms of evidence:
 
 - Executed locally: sampled in-process operations using SQLite and a counter engine,
-  plus bounded-overload and cold-replay checks. Network, TLS, Supabase, PostgreSQL,
+  plus bounded-overload and cold-replay checks. Network, TLS, PostgreSQL,
   Redis, WebSockets, and full C-engine workload are excluded.
 - Modeled only: replica arithmetic for 10K, 100K, and 1M concurrent connections.
   With the default unvalidated assumptions of 25K connections per gateway, 10K games

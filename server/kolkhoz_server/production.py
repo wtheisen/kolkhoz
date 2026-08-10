@@ -11,7 +11,7 @@ from .ai import AutomaticAdvancer
 from .automatic_scheduler import AutomaticTurnScheduler
 from .api import OnlineApplication
 from .asgi import ASGIApplication, RequestRateLimiter
-from .auth import CachingAuthVerifier, StagingAuthVerifier, SupabaseAuthVerifier
+from .auth import StagingAuthVerifier
 from .commands import (
     CommandClient,
     CommandWorker,
@@ -46,11 +46,6 @@ from .notifications import (
 )
 from .operations import PostgresOperationsRepository
 from .tournament import PostgresTournamentRepository, TournamentScheduler
-from .accounts import (
-    AccountDeletionService,
-    PostgresAccountCleaner,
-    SupabaseAccountDeleter,
-)
 from .identity import (
     CompositeAuthVerifier,
     IdentitySessionVerifier,
@@ -58,7 +53,7 @@ from .identity import (
 )
 
 
-def _production_auth_verifier() -> CachingAuthVerifier | StagingAuthVerifier | None:
+def _production_auth_verifier() -> StagingAuthVerifier | None:
     static_tokens = os.environ.get("KOLKHOZ_STAGING_STATIC_AUTH_TOKENS")
     if static_tokens is not None:
         if os.environ.get("KOLKHOZ_ENVIRONMENT") != "staging":
@@ -81,14 +76,7 @@ def _production_auth_verifier() -> CachingAuthVerifier | StagingAuthVerifier | N
                 "KOLKHOZ_STAGING_STATIC_AUTH_TOKENS must be a non-empty JSON object"
             )
         return StagingAuthVerifier(decoded)
-    verifier = SupabaseAuthVerifier.from_environment()
-    if verifier is None:
-        return None
-    return CachingAuthVerifier(
-        verifier,
-        ttl_seconds=float(os.environ.get("KOLKHOZ_AUTH_CACHE_TTL_SECONDS", "30")),
-        capacity=int(os.environ.get("KOLKHOZ_AUTH_CACHE_CAPACITY", "100000")),
-    )
+    return None
 
 
 def _enabled(name: str, default: bool = True) -> bool:
@@ -112,7 +100,7 @@ def create_asgi_application() -> ASGIApplication:
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         parser.error("DATABASE_URL is required")
-    legacy_auth_verifier = _production_auth_verifier()
+    staging_auth_verifier = _production_auth_verifier()
     metrics = ServerMetrics()
 
     try:
@@ -140,8 +128,8 @@ def create_asgi_application() -> ASGIApplication:
     identity = identity_service_from_environment(pool)
     identity_auth_verifier = IdentitySessionVerifier(identity.repository)
     auth_verifier = (
-        CompositeAuthVerifier(identity_auth_verifier, legacy_auth_verifier)
-        if isinstance(legacy_auth_verifier, StagingAuthVerifier)
+        CompositeAuthVerifier(identity_auth_verifier, staging_auth_verifier)
+        if isinstance(staging_auth_verifier, StagingAuthVerifier)
         else identity_auth_verifier
     )
     store = PostgresEventStore(pool=pool)
@@ -162,12 +150,6 @@ def create_asgi_application() -> ASGIApplication:
     commerce = CommerceService(
         PostgresEntitlementRepository(pool),
         {"apple": apple_verifier} if apple_verifier is not None else {},
-    )
-    account_deleter = SupabaseAccountDeleter.from_environment()
-    accounts = (
-        AccountDeletionService(account_deleter, PostgresAccountCleaner(pool))
-        if account_deleter is not None
-        else None
     )
     notification_worker = None
     firebase_project_id = os.environ.get("KOLKHOZ_FIREBASE_PROJECT_ID")
@@ -266,7 +248,6 @@ def create_asgi_application() -> ASGIApplication:
         runtime,
         lobby,  # type: ignore[arg-type]
         auth=auth_verifier,
-        legacy_auth=legacy_auth_verifier,
         social=SocialService(
             social,
             presence=LobbyPresenceReader(
@@ -280,7 +261,6 @@ def create_asgi_application() -> ASGIApplication:
         notification_repository=notification_repository,
         operations=PostgresOperationsRepository(pool),
         commerce=commerce,
-        accounts=accounts,
         identity=identity,
         require_full_game=_enabled("KOLKHOZ_ENFORCE_FULL_GAME", False),
         admin_user_ids=frozenset(

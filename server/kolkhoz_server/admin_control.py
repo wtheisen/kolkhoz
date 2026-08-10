@@ -11,9 +11,10 @@ import threading
 import time
 from http import HTTPStatus
 
-from .auth import SupabaseAuthVerifier
 from .asgi import RequestRateLimiter, _client_address
 from .errors import ServerError
+from .identity import IdentitySessionVerifier, PostgresIdentityRepository
+from .store import ConnectionPool
 
 
 class AdminControlApplication:
@@ -134,18 +135,30 @@ def _restart_service() -> None:
 
 
 def create_admin_control_application() -> AdminControlApplication:
-    auth = SupabaseAuthVerifier.from_environment()
+    database_url = os.environ.get("DATABASE_URL")
     admins = frozenset(
         value.strip()
         for value in os.environ.get("KOLKHOZ_ADMIN_USER_IDS", "").split(",")
         if value.strip()
     )
-    if auth is None or not admins:
-        raise RuntimeError(
-            "admin control requires Supabase auth and an admin allowlist"
-        )
+    if not database_url or not admins:
+        raise RuntimeError("admin control requires PostgreSQL and an admin allowlist")
+    try:
+        import psycopg
+    except ImportError as error:
+        raise RuntimeError("admin control requires psycopg[binary]>=3.2") from error
+    pool = ConnectionPool(
+        lambda: psycopg.connect(
+            database_url,
+            autocommit=False,
+            prepare_threshold=None,
+            connect_timeout=5,
+            options="-c statement_timeout=5000 -c lock_timeout=3000",
+        ),
+        size=2,
+    )
     return AdminControlApplication(
-        auth=auth,
+        auth=IdentitySessionVerifier(PostgresIdentityRepository(pool)),
         admin_user_ids=admins,
         restart=_restart_service,
         cooldown_seconds=float(

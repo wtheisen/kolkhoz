@@ -216,9 +216,6 @@ class IdentityRepository(Protocol):
     def guest(
         self, guest_hash: str, display_name: str, device_id: str, now: float
     ) -> dict[str, object]: ...
-    def migrate_legacy(
-        self, player_id: str, guest_hash: str, device_id: str, now: float
-    ) -> dict[str, object]: ...
     def player_for_token(self, token_hash: str, now: float) -> str | None: ...
     def create_link(
         self, player_id: str, code_hash: str, expires_at: float, now: float
@@ -289,18 +286,6 @@ class IdentityService:
         return self.repository.guest(
             self._hash(f"guest:{installation_id}"),
             _name(display_name),
-            device_id,
-            self.clock(),
-        )
-
-    def migrate_legacy(
-        self, player_id: str, installation_id: str, *, device_id: str
-    ) -> dict[str, object]:
-        if len(installation_id) < 16:
-            raise CredentialError("invalid installation identity")
-        return self.repository.migrate_legacy(
-            player_id,
-            self._hash(f"guest:{installation_id}"),
             device_id,
             self.clock(),
         )
@@ -567,45 +552,6 @@ class PostgresIdentityRepository:
                     "update server_device_credentials set last_authenticated_at=to_timestamp(%s) where installation_hash=%s",
                     (now, guest_hash),
                 )  # type: ignore[attr-defined]
-            return self._session(connection, player_id, device_id, now, None)
-
-    def migrate_legacy(
-        self, player_id: str, guest_hash: str, device_id: str, now: float
-    ) -> dict[str, object]:
-        with self.pool.connection() as connection, connection.transaction():  # type: ignore[attr-defined]
-            player = connection.execute(
-                "select id from server_players where id=%s and status='active' for update",
-                (player_id,),
-            ).fetchone()
-            if player is None:
-                raise LinkError("the existing player profile was not found")
-            credential = connection.execute(
-                "select id::text,player_id::text from server_device_credentials where installation_hash=%s for update",
-                (guest_hash,),
-            ).fetchone()
-            if credential is not None and str(credential[1]) != player_id:
-                raise LinkError(
-                    "this device already has a different Kolkhoz profile; link it from Profile"
-                )
-            if credential is None:
-                connection.execute(
-                    "insert into server_device_credentials(id,player_id,installation_hash,last_authenticated_at) values(%s,%s,%s,to_timestamp(%s))",
-                    (str(uuid.uuid4()), player_id, guest_hash, now),
-                )
-            else:
-                connection.execute(
-                    "update server_device_credentials set last_authenticated_at=to_timestamp(%s) where id=%s",
-                    (now, credential[0]),
-                )
-            connection.execute(
-                "insert into server_identity_audit(player_id,event_type,metadata) values(%s,'legacy_session_migrated',%s::jsonb)",
-                (
-                    player_id,
-                    json.dumps(
-                        {"deviceIDHash": hashlib.sha256(device_id.encode()).hexdigest()}
-                    ),
-                ),
-            )
             return self._session(connection, player_id, device_id, now, None)
 
     def _session(

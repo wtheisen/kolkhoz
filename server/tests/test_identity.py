@@ -11,7 +11,6 @@ from http import HTTPStatus
 from unittest.mock import patch
 
 from server.kolkhoz_server.api import OnlineApplication, Request
-from server.kolkhoz_server.auth import StaticAuthVerifier
 from server.kolkhoz_server.errors import ServerError
 from server.kolkhoz_server.identity import (
     AppleGameCenterVerifier,
@@ -210,27 +209,6 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(first["player"]["id"], returning["player"]["id"])  # type: ignore[index]
         self.assertNotEqual(first["player"]["id"], other["player"]["id"])  # type: ignore[index]
         self.assertNotIn("installation-1234567890", repr(self.repository.players))
-
-    def test_legacy_session_migration_keeps_uuid_and_claims_device(self) -> None:
-        legacy_id = "10000000-0000-4000-8000-000000000001"
-        self.repository.players[legacy_id] = {
-            "displayName": "Legacy Player",
-            "guestHash": None,
-            "deleted": False,
-        }
-        migrated = self.service.migrate_legacy(
-            legacy_id,
-            "installation-1234567890",
-            device_id="windows-device",
-        )
-        returning = self.service.guest(
-            "installation-1234567890",
-            display_name="Ignored",
-            device_id="windows-device",
-        )
-        self.assertEqual(migrated["player"]["id"], legacy_id)  # type: ignore[index]
-        self.assertEqual(returning["player"]["id"], legacy_id)  # type: ignore[index]
-        self.assertTrue(migrated["player"]["portable"])  # type: ignore[index]
 
     def test_recovery_email_upgrades_guest_and_links_a_new_installation(self) -> None:
         established = self.service.guest(
@@ -550,96 +528,6 @@ class IdentityTests(unittest.TestCase):
         self.assertIsNone(
             application.auth.user_id(f"Bearer {source_token}")  # type: ignore[union-attr]
         )
-
-    def test_api_claims_platform_identity_onto_legacy_bearer_uuid(self) -> None:
-        repository = InMemoryIdentityRepository()
-        legacy_id = "10000000-0000-4000-8000-000000000001"
-        repository.players[legacy_id] = {
-            "displayName": "Legacy Supabase Player",
-            "guestHash": None,
-            "deleted": False,
-        }
-        service = IdentityService(
-            repository,
-            {"game_center": FakeVerifier("game_center")},
-            secret=b"test-secret-that-is-long-enough-for-hmac",
-        )
-        application = OnlineApplication(
-            object(),  # type: ignore[arg-type]
-            object(),  # type: ignore[arg-type]
-            auth=IdentitySessionVerifier(repository),
-            legacy_auth=StaticAuthVerifier({"legacy-supabase-token": legacy_id}),
-            identity=service,
-        )
-        migrated = application.dispatch(
-            Request(
-                "POST",
-                "/identity/legacy",
-                {
-                    "Authorization": "Bearer legacy-supabase-token",
-                    "X-Kolkhoz-Device-ID": "windows-legacy",
-                },
-                {"installationID": "installation-legacy-123456"},
-            )
-        )
-        self.assertEqual(migrated.status, HTTPStatus.OK)
-        self.assertEqual(migrated.body["player"]["id"], legacy_id)  # type: ignore[index]
-        self.assertTrue(str(migrated.body["accessToken"]).startswith("khz_"))  # type: ignore[index]
-
-        response = application.dispatch(
-            Request(
-                "POST",
-                "/identity/platform/game_center",
-                {
-                    "Authorization": "Bearer legacy-supabase-token",
-                    "X-Kolkhoz-Device-ID": "iphone-4",
-                },
-                {
-                    "credential": {
-                        "subject": "gc-legacy-player",
-                        "credential": "signed-proof",
-                    }
-                },
-            )
-        )
-        self.assertEqual(response.status, HTTPStatus.OK)
-        self.assertEqual(response.body["player"]["id"], legacy_id)  # type: ignore[index]
-        self.assertTrue(str(response.body["accessToken"]).startswith("khz_"))  # type: ignore[index]
-
-        with self.assertRaises(ServerError) as legacy_only_bridge:
-            application.dispatch(
-                Request(
-                    "DELETE",
-                    "/account",
-                    {"Authorization": "Bearer legacy-supabase-token"},
-                    {},
-                )
-            )
-        self.assertEqual(legacy_only_bridge.exception.status, HTTPStatus.UNAUTHORIZED)
-
-        class Accounts:
-            def __init__(self) -> None:
-                self.deleted: list[str] = []
-
-            def delete(self, player_id: str) -> None:
-                self.deleted.append(player_id)
-
-        accounts = Accounts()
-        application.accounts = accounts  # type: ignore[assignment]
-        deleted = application.dispatch(
-            Request(
-                "DELETE",
-                "/account",
-                {
-                    "Authorization": f"Bearer {response.body['accessToken']}",  # type: ignore[index]
-                    "X-Kolkhoz-Device-ID": "iphone-4",
-                },
-                {},
-            )
-        )
-        self.assertEqual(deleted.body, {"deleted": True})
-        self.assertEqual(accounts.deleted, [])
-        self.assertTrue(repository.players[legacy_id]["deleted"])
 
 
 if __name__ == "__main__":

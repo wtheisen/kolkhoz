@@ -34,7 +34,6 @@ from .results import ResultsRepository
 from .notifications import NotificationService, NotificationRepository
 from .operations import PostgresOperationsRepository
 from .commerce import CommerceService, PurchaseAlreadyClaimed, PurchaseVerificationError
-from .accounts import AccountDeletionError, AccountDeletionService
 from .identity import CredentialError, IdentityService, LinkError
 from .tournament import TournamentRepository, TournamentTablePlan
 
@@ -72,7 +71,6 @@ class OnlineApplication:
         lobby: LobbyRepository,
         *,
         auth: AuthVerifier | None = None,
-        legacy_auth: AuthVerifier | None = None,
         social: SocialService | None = None,
         results: ResultsRepository | None = None,
         tournaments: TournamentRepository | None = None,
@@ -80,7 +78,6 @@ class OnlineApplication:
         notification_repository: NotificationRepository | None = None,
         operations: PostgresOperationsRepository | None = None,
         commerce: CommerceService | None = None,
-        accounts: AccountDeletionService | None = None,
         identity: IdentityService | None = None,
         require_full_game: bool = False,
         admin_user_ids: frozenset[str] = frozenset(),
@@ -92,7 +89,6 @@ class OnlineApplication:
         self.runtime = runtime
         self.lobby = lobby
         self.auth = auth
-        self.legacy_auth = legacy_auth
         self.social = social
         self.results = results
         self.tournaments = tournaments
@@ -100,7 +96,6 @@ class OnlineApplication:
         self.notification_repository = notification_repository
         self.operations = operations
         self.commerce = commerce
-        self.accounts = accounts
         self.identity = identity
         self.require_full_game = require_full_game
         self.admin_user_ids = admin_user_ids
@@ -141,24 +136,12 @@ class OnlineApplication:
             return self._dispatch_identity(operation, params, request, user_id)
         if operation == "account.delete":
             deleted_user_id = self._require_user(user_id)
-            identity_session = str(
-                _header(request.headers, "Authorization") or ""
-            ).startswith("Bearer khz_")
-            if identity_session and self.identity is not None:
-                self.identity.delete_player(deleted_user_id)
-                return Response(HTTPStatus.OK, {"deleted": True})
-            if self.accounts is None:
+            if self.identity is None:
                 raise ServerError(
                     HTTPStatus.SERVICE_UNAVAILABLE,
                     "account deletion is not configured",
                 )
-            try:
-                self.accounts.delete(deleted_user_id)
-            except AccountDeletionError as error:
-                raise ServerError(HTTPStatus.BAD_GATEWAY, str(error)) from error
-            invalidate_user = getattr(self.auth, "invalidate_user", None)
-            if invalidate_user is not None:
-                invalidate_user(deleted_user_id)
+            self.identity.delete_player(deleted_user_id)
             return Response(HTTPStatus.OK, {"deleted": True})
         if operation == "admin.operations":
             admin_id = self._require_user(user_id)
@@ -325,8 +308,7 @@ class OnlineApplication:
                         credential,
                         display_name=str(request.body.get("displayName") or ""),
                         device_id=_header(request.headers, "X-Kolkhoz-Device-ID") or "",
-                        claim_player_id=user_id
-                        or self._legacy_user_id(request.headers),
+                        claim_player_id=user_id,
                     ),
                 )
             if operation == "identity.guest":
@@ -335,16 +317,6 @@ class OnlineApplication:
                     self.identity.guest(
                         str(request.body.get("installationID") or ""),
                         display_name=str(request.body.get("displayName") or ""),
-                        device_id=_header(request.headers, "X-Kolkhoz-Device-ID") or "",
-                    ),
-                )
-            if operation == "identity.legacy":
-                player_id = self._require_user(self._legacy_user_id(request.headers))
-                return Response(
-                    HTTPStatus.OK,
-                    self.identity.migrate_legacy(
-                        player_id,
-                        str(request.body.get("installationID") or ""),
                         device_id=_header(request.headers, "X-Kolkhoz-Device-ID") or "",
                     ),
                 )
@@ -1945,14 +1917,6 @@ class OnlineApplication:
         return self.auth.user_id(
             headers.get("Authorization") or headers.get("authorization")
         )
-
-    def _legacy_user_id(self, headers: Mapping[str, str]) -> str | None:
-        if self.legacy_auth is None:
-            return None
-        authorization = headers.get("Authorization") or headers.get("authorization")
-        if authorization is None or authorization.startswith("Bearer khz_"):
-            return None
-        return self.legacy_auth.user_id(authorization)
 
     def _require_user(self, user_id: str | None) -> str:
         if self.auth is not None and user_id is None:

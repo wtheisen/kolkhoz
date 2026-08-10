@@ -12,8 +12,6 @@ caddy = (root / "Caddyfile").read_text()
 requirements_lock = (root.parent / "requirements.lock").read_text()
 watch = (root / "health-watch.sh").read_text()
 watch_timer = (root / "kolkhoz-health-watch.timer").read_text()
-account_cleanup = (root / "kolkhoz-unconfirmed-account-cleanup.service").read_text()
-account_cleanup_timer = (root / "kolkhoz-unconfirmed-account-cleanup.timer").read_text()
 postgres_backup = (root / "postgres-backup.sh").read_text()
 postgres_backup_timer = (root / "kolkhoz-postgres-backup.timer").read_text()
 
@@ -74,6 +72,7 @@ assert admin_sudoers.strip() == (
 )
 assert "visudo -cf" in bootstrap
 assert 'install -o root -g "$ADMIN_USER" -m 0440' in bootstrap
+assert "for key in DATABASE_URL KOLKHOZ_ADMIN_USER_IDS" in bootstrap
 locked_requirements = [
     line
     for line in requirements_lock.splitlines()
@@ -88,10 +87,6 @@ assert "KOLKHOZ_BUILD_SHA" in bootstrap and "kolkhoz-server-build.env" in server
 assert "kolkhoz-health-watch.timer" in bootstrap
 assert "/ready" in watch and "lifecycle_healthy" in watch
 assert "OnUnitActiveSec=60s" in watch_timer
-assert "--older-than-days 7 --delete" in account_cleanup
-assert "KOLKHOZ_SUPABASE_SECRET_KEY" not in account_cleanup
-assert "OnUnitActiveSec=1d" in account_cleanup_timer
-assert "kolkhoz-unconfirmed-account-cleanup.timer" in bootstrap
 assert ". /etc/kolkhoz-server.env" in postgres_backup
 assert "kolkhoz-postgres-backup.timer" in bootstrap
 assert "OnCalendar=*-*-* 05:15:00 UTC" in postgres_backup_timer

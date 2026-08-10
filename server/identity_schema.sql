@@ -10,7 +10,7 @@ create table if not exists server_players (
     deleted_at timestamptz
 );
 
--- Adopt existing Supabase-authenticated profiles without changing their UUIDs,
+-- Adopt existing profiles without changing their UUIDs,
 -- then make the server player table the durable identity owner for new players.
 insert into server_players (id, created_at, updated_at)
 select user_id, created_at, updated_at

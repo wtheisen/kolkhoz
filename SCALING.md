@@ -47,7 +47,7 @@ combined Kolkhoz process
    `-- lifecycle reconciler
    |
    +-- dedicated loopback Redis
-   `-- Supabase PostgreSQL
+   `-- PostgreSQL
 ```
 
 The current VPS has 1 vCPU and about 1 GB RAM. The server is deliberately capped and is

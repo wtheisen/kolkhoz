@@ -1,5 +1,5 @@
 -- Canonical server-owned player profile, social, rating, and progression data.
--- This replaces the historical Supabase migration replay and is rerunnable on
+-- This replaces the historical hosted-database migration replay and is rerunnable on
 -- both fresh PostgreSQL databases and databases upgraded from that history.
 
 create extension if not exists pgcrypto;
@@ -353,7 +353,7 @@ on conflict (user_id) do update set
 drop table kolkhoz_server_bot_seed;
 
 -- These tables are reached only through the server repository. Remove the old
--- direct-client policy layer while retaining the remote Supabase Auth bridge.
+-- direct-client policy layer; the server is the only data-access authority.
 drop policy if exists "authenticated users can see profiles" on public.profiles;
 drop policy if exists "users can create their profile" on public.profiles;
 drop policy if exists "users can update their profile" on public.profiles;

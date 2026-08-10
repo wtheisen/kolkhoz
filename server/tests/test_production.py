@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from server.kolkhoz_server.auth import CachingAuthVerifier
+from server.kolkhoz_server.auth import StagingAuthVerifier
 from server.kolkhoz_server.production import _enabled, _production_auth_verifier
 
 
@@ -25,21 +25,21 @@ class ProductionConfigurationTests(unittest.TestCase):
             run_worker = _enabled("KOLKHOZ_RUN_COMMAND_WORKER")
             self.assertFalse(_enabled("KOLKHOZ_RUN_AUTOMATIC_SCHEDULER", run_worker))
 
-    def test_legacy_auth_configuration_is_optional(self) -> None:
+    def test_production_has_no_secondary_auth_verifier(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(_production_auth_verifier())
 
-    def test_auth_configuration_builds_verifier(self) -> None:
+    def test_staging_auth_configuration_builds_verifier(self) -> None:
         with patch.dict(
             os.environ,
             {
-                "KOLKHOZ_SUPABASE_URL": "https://example.supabase.co",
-                "KOLKHOZ_SUPABASE_PUBLISHABLE_KEY": "public-key",
+                "KOLKHOZ_ENVIRONMENT": "staging",
+                "KOLKHOZ_STAGING_STATIC_AUTH_TOKENS": '{"token":"00000000-0000-4000-8000-000000000001"}',
             },
             clear=True,
         ):
             verifier = _production_auth_verifier()
-        self.assertIsInstance(verifier, CachingAuthVerifier)
+        self.assertIsInstance(verifier, StagingAuthVerifier)
 
 
 if __name__ == "__main__":

@@ -27,7 +27,6 @@ class InMemoryIdentityRepository:
         self.links: dict[str, dict[str, object]] = {}
         self.recovery_emails: dict[str, str] = {}
         self.email_codes: dict[tuple[str, str], dict[str, object]] = {}
-        self.legacy_devices: dict[str, str] = {}
         self.meaningful_players: set[str] = set()
         self.attempts: dict[tuple[str, str], tuple[float, int]] = {}
         self.abuse_attempts: dict[tuple[str, str], tuple[float, int]] = {}
@@ -100,16 +99,14 @@ class InMemoryIdentityRepository:
         self, guest_hash: str, display_name: str, device_id: str, now: float
     ) -> dict[str, object]:
         with self.lock:
-            player_id = self.legacy_devices.get(guest_hash)
-            if player_id is None:
-                player_id = next(
-                    (
-                        key
-                        for key, value in self.players.items()
-                        if value["guestHash"] == guest_hash
-                    ),
-                    None,
-                )
+            player_id = next(
+                (
+                    key
+                    for key, value in self.players.items()
+                    if value["guestHash"] == guest_hash
+                ),
+                None,
+            )
             if player_id is None:
                 player_id = str(uuid.uuid4())
                 self.players[player_id] = {
@@ -117,30 +114,6 @@ class InMemoryIdentityRepository:
                     "guestHash": guest_hash,
                     "deleted": False,
                 }
-            return self._session(player_id, device_id, now, None)
-
-    def migrate_legacy(
-        self, player_id: str, guest_hash: str, device_id: str, now: float
-    ) -> dict[str, object]:
-        with self.lock:
-            player = self.players.get(player_id)
-            if player is None or player["deleted"]:
-                raise LinkError("the existing player profile was not found")
-            current = self.legacy_devices.get(guest_hash)
-            guest_owner = next(
-                (
-                    key
-                    for key, value in self.players.items()
-                    if value["guestHash"] == guest_hash and not value["deleted"]
-                ),
-                None,
-            )
-            current = current or guest_owner
-            if current is not None and current != player_id:
-                raise LinkError(
-                    "this device already has a different Kolkhoz profile; link it from Profile"
-                )
-            self.legacy_devices[guest_hash] = player_id
             return self._session(player_id, device_id, now, None)
 
     def _session(

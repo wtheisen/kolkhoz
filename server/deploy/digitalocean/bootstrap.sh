@@ -88,9 +88,8 @@ if ! $apply; then
   echo "DRY RUN: would clone/update $repo at requested ref into $ROOT"
   echo "DRY RUN: would read server credentials from $env_source without displaying values"
   $migrating && echo "DRY RUN: would migrate the existing production installation to the kolkhoz-server namespace"
-  echo "DRY RUN: would apply ten server schemas, then retire legacy local Supabase objects"
+  echo "DRY RUN: would apply ten server schemas, then retire legacy local auth objects"
   echo "DRY RUN: would install capped Redis on 127.0.0.1:$REDIS_PORT and the server on 127.0.0.1:$PORT"
-  echo "DRY RUN: would schedule daily deletion of email accounts unconfirmed for more than seven days"
   echo "DRY RUN: would keep detailed diagnostics host-local and install a least-privilege admin restart service"
   exit 0
 fi
@@ -114,9 +113,10 @@ id "$ADMIN_USER" >/dev/null 2>&1 || useradd --system --user-group --home-dir /no
 if [ "$env_source" != "$SERVER_ENV" ]; then
   install -o root -g root -m 0600 "$env_source" "$SERVER_ENV"
 fi
+sed -i '/^KOLKHOZ_SUPABASE_/d' "$SERVER_ENV"
 install -d -o root -g "$RUN_USER" -m 0750 /etc/kolkhoz-server
 admin_env_tmp=$(mktemp)
-for key in KOLKHOZ_SUPABASE_URL KOLKHOZ_SUPABASE_PUBLISHABLE_KEY KOLKHOZ_ADMIN_USER_IDS; do
+for key in DATABASE_URL KOLKHOZ_ADMIN_USER_IDS; do
   grep "^${key}=" "$SERVER_ENV" >> "$admin_env_tmp" || { echo "missing $key for admin control" >&2; exit 1; }
 done
 for key in KOLKHOZ_RESTART_COOLDOWN_SECONDS KOLKHOZ_ADMIN_AUTH_TIMEOUT_SECONDS KOLKHOZ_ADMIN_RATE_LIMIT KOLKHOZ_ADMIN_RATE_WINDOW_SECONDS KOLKHOZ_ADMIN_RATE_CAPACITY; do
@@ -154,16 +154,13 @@ chown -R "$RUN_USER:$RUN_USER" "$ROOT"
 
 umask 077
 database_url=$(sed -n 's/^DATABASE_URL=//p' "$SERVER_ENV" | tail -n 1)
-supabase_url=$(sed -n 's/^KOLKHOZ_SUPABASE_URL=//p' "$SERVER_ENV" | tail -n 1)
-publishable=$(sed -n 's/^KOLKHOZ_SUPABASE_PUBLISHABLE_KEY=//p' "$SERVER_ENV" | tail -n 1)
-secret_key=$(sed -n 's/^KOLKHOZ_SUPABASE_SECRET_KEY=//p' "$SERVER_ENV" | tail -n 1)
-[ -n "$database_url" ] && [ -n "$supabase_url" ] && [ -n "$publishable" ] && [ -n "$secret_key" ] || { echo "database/Supabase settings incomplete" >&2; exit 1; }
+[ -n "$database_url" ] || { echo "database setting incomplete" >&2; exit 1; }
 for schema in profile_schema.sql postgres_schema.sql lobby_schema.sql distributed_schema.sql command_schema.sql population_schema.sql notifications_schema.sql commerce_schema.sql tournament_schema.sql identity_schema.sql; do
   DATABASE_URL="$database_url" psql "$database_url" -v ON_ERROR_STOP=1 -f "$ROOT/server/$schema" >/dev/null
 done
 DATABASE_URL="$database_url" psql "$database_url" -v ON_ERROR_STOP=1 \
-  -f "$here/retire_legacy_supabase.sql" >/dev/null
-unset database_url supabase_url publishable secret_key
+  -f "$here/retire_legacy_auth.sql" >/dev/null
+unset database_url
 
 install -d -o redis -g redis "$REDIS_DIR"
 install -o root -g redis -m 0640 "$here/redis-kolkhoz-server.conf" /etc/redis/kolkhoz-server.conf
@@ -178,14 +175,15 @@ install -o root -g root -m 0644 "$here/kolkhoz-health-watch.service" /etc/system
 install -o root -g root -m 0644 "$here/kolkhoz-health-watch.timer" /etc/systemd/system/kolkhoz-health-watch.timer
 install -o root -g root -m 0644 "$here/kolkhoz-ai-canary.service" /etc/systemd/system/kolkhoz-ai-canary.service
 install -o root -g root -m 0644 "$here/kolkhoz-ai-canary.timer" /etc/systemd/system/kolkhoz-ai-canary.timer
-install -o root -g root -m 0644 "$here/kolkhoz-unconfirmed-account-cleanup.service" /etc/systemd/system/kolkhoz-unconfirmed-account-cleanup.service
-install -o root -g root -m 0644 "$here/kolkhoz-unconfirmed-account-cleanup.timer" /etc/systemd/system/kolkhoz-unconfirmed-account-cleanup.timer
 install -o root -g root -m 0755 "$here/postgres-backup.sh" /usr/local/sbin/kolkhoz-postgres-backup
 install -o root -g root -m 0644 "$here/kolkhoz-postgres-backup.service" /etc/systemd/system/kolkhoz-postgres-backup.service
 install -o root -g root -m 0644 "$here/kolkhoz-postgres-backup.timer" /etc/systemd/system/kolkhoz-postgres-backup.timer
 install -o root -g root -m 0644 "$here/Caddyfile" /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
 systemctl reload caddy
+systemctl daemon-reload
+systemctl disable --now kolkhoz-unconfirmed-account-cleanup.timer kolkhoz-unconfirmed-account-cleanup.service 2>/dev/null || true
+rm -f /etc/systemd/system/kolkhoz-unconfirmed-account-cleanup.service /etc/systemd/system/kolkhoz-unconfirmed-account-cleanup.timer
 systemctl daemon-reload
 
 rollback_needed=false
@@ -200,7 +198,7 @@ rollback_legacy() {
 trap rollback_legacy EXIT HUP INT TERM
 
 if $migrating; then
-  systemctl stop kolkhoz-ai-canary.service kolkhoz-unconfirmed-account-cleanup.service 2>/dev/null || true
+  systemctl stop kolkhoz-ai-canary.service 2>/dev/null || true
   systemctl stop "$LEGACY_SERVICE" 2>/dev/null || true
   systemctl stop "$LEGACY_REDIS_SERVICE" 2>/dev/null || true
   rollback_needed=true
@@ -217,7 +215,6 @@ systemctl enable kolkhoz-admin-control.service
 systemctl restart kolkhoz-admin-control.service
 systemctl enable --now kolkhoz-health-watch.timer
 systemctl enable --now kolkhoz-ai-canary.timer
-systemctl enable --now kolkhoz-unconfirmed-account-cleanup.timer
 systemctl enable --now kolkhoz-postgres-backup.timer
 ready=false
 for _ in $(seq 1 30); do
