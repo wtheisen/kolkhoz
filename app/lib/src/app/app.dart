@@ -699,10 +699,9 @@ class _KolkhozAppState extends State<KolkhozApp> with WidgetsBindingObserver {
               cloudAuthMessage: profileController.message,
               cloudAuthIsError: profileController.messageIsError,
               onHostOnline: hostOnlineGame,
-              onHostOnlineSeries: hostOnlineSeries,
               onInviteOnlineComrades: inviteOnlineComrades,
               onJoinOnline: joinOnlineGame,
-              onWatchOnline: (baseURL, sessionID) async {
+              onWatchOnline: (sessionID) async {
                 await store.watchOnlineGame(sessionID: sessionID);
                 if (mounted) {
                   setState(() => onlineSessionCreatedByLocalPlayer = false);
@@ -1382,7 +1381,7 @@ class _KolkhozAppState extends State<KolkhozApp> with WidgetsBindingObserver {
     activeInviteDialogSessionID = null;
     if (join == true) {
       mainMenuController.acceptPendingInvite(invite.sessionID);
-      await joinOnlineGame(onlineServerURL, invite.sessionID, null);
+      await joinOnlineGame(invite.sessionID, null);
       return;
     }
     mainMenuController.dismissPendingInvite(invite.sessionID);
@@ -1635,7 +1634,7 @@ class _KolkhozAppState extends State<KolkhozApp> with WidgetsBindingObserver {
     final sessionID = payload.sessionID;
     if (sessionID != null && sessionID.isNotEmpty) {
       try {
-        await joinOnlineGame(onlineServerURL, sessionID, null);
+        await joinOnlineGame(sessionID, null);
       } catch (_) {
         navigationController.showOnline();
       }
@@ -1789,22 +1788,6 @@ class _KolkhozAppState extends State<KolkhozApp> with WidgetsBindingObserver {
   }
 
   Future<String> hostOnlineGame(
-    Uri baseURL,
-    List<KolkhozPlayerController> controllers,
-    bool enterImmediately,
-    bool ranked,
-    bool browserJoinable,
-  ) => hostOnlineSeries(
-    baseURL,
-    controllers,
-    enterImmediately,
-    ranked,
-    browserJoinable,
-    1,
-  );
-
-  Future<String> hostOnlineSeries(
-    Uri baseURL,
     List<KolkhozPlayerController> controllers,
     bool enterImmediately,
     bool ranked,
@@ -1850,11 +1833,7 @@ class _KolkhozAppState extends State<KolkhozApp> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> joinOnlineGame(
-    Uri baseURL,
-    String inviteCode,
-    int? preferredPlayerID,
-  ) async {
+  Future<void> joinOnlineGame(String inviteCode, int? preferredPlayerID) async {
     if (!onlinePlayAllowed) {
       throw HttpException(
         settings.language.strings.kolkhozappSignInBeforeJoiningOnlinePlay,
@@ -1871,11 +1850,7 @@ class _KolkhozAppState extends State<KolkhozApp> with WidgetsBindingObserver {
     unawaited(sendOnlinePresenceHeartbeat());
   }
 
-  Future<String> matchmakeOnlineGame(
-    Uri baseURL,
-    bool rankedOnly,
-    bool comradesOnly,
-  ) async {
+  Future<String> matchmakeOnlineGame(bool rankedOnly, bool comradesOnly) async {
     if (!onlinePlayAllowed) {
       throw HttpException(
         settings.language.strings.kolkhozappSignInBeforeJoiningOnlinePlay,

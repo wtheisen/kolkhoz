@@ -108,7 +108,13 @@ class _AdminOperationsPanelState extends State<AdminOperationsView> {
                 color: widget.tokens.colors.gold,
               ),
             ),
-            TactileTextButton(onPressed: load, child: const Text('RETRY')),
+            TactileTextButton(
+              onPressed: load,
+              style: TextButton.styleFrom(
+                foregroundColor: widget.tokens.colors.cream,
+              ),
+              child: const Text('RETRY'),
+            ),
           ],
         ),
       );

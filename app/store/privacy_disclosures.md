@@ -9,8 +9,8 @@ change.
 
 | App Store data type | What Kolkhoz uses | Purpose |
 | --- | --- | --- |
-| Contact Info — Email Address | Supabase account email | App Functionality; account authentication, recovery, and support |
-| Identifiers — User ID | Supabase user UUID and Kolkhoz account identifiers | App Functionality; account, social, progression, and online-game ownership |
+| Contact Info — Email Address | Kolkhoz recovery email | App Functionality; account authentication, recovery, and support |
+| Identifiers — User ID | Server-owned Kolkhoz account identifiers | App Functionality; account, social, progression, and online-game ownership |
 | Identifiers — Device ID | App installation identifier and push token | App Functionality; notification delivery and device registration |
 | User Content — Other User Content | Display name and selected built-in portrait | App Functionality; player profile and social surfaces |
 | Usage Data — Product Interaction | Invitations, comrade relationships, game actions, results, ratings, and progression | App Functionality and Analytics; multiplayer execution, social features, leaderboards, progression, gameplay statistics, and game-trace analysis used to improve and train AI opponents |
@@ -29,7 +29,6 @@ change.
 
 ## Third-party processors to include in the final review
 
-- Supabase: authentication and hosted account/game data
 - Firebase Cloud Messaging: push-token registration and notification delivery
 - Apple Push Notification service: notification delivery on Apple devices
 - Apple App Store: purchase processing and signed transaction status

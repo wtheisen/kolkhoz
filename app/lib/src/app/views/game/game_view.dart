@@ -44,11 +44,9 @@ export 'package:kolkhoz_app/src/app/views/game/views/components/board_widgets.da
 export 'package:kolkhoz_app/src/app/views/game/views/components/card_motion.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/brigade/hand_tray.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/brigade/brigade_fields_scope.dart';
-export 'package:kolkhoz_app/src/app/views/game/views/brigade/brigade_view.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/brigade/brigade_layout.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/brigade/planning_phase_view.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/fields/fields_view.dart';
-export 'package:kolkhoz_app/src/app/views/game/views/north/north_view.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/settings/game_settings_view.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/plots/game_over_plot_panel.dart';
 export 'package:kolkhoz_app/src/app/views/game/views/plots/plots_view.dart';
@@ -3022,6 +3020,11 @@ class ActivePanelView extends StatelessWidget {
           onHandCardTap: onHandCardTap,
           onPlotCardTap: onPlotCardTap,
           onSwapCardDrop: onSwapCardDrop,
+          currentProfileUserID: currentProfileUserID,
+          comradeUserIDs: comradeUserIDs,
+          incomingComradeRequestUserIDs: incomingComradeRequestUserIDs,
+          outgoingComradeRequestUserIDs: outgoingComradeRequestUserIDs,
+          onComradeRequestToUser: onComradeRequestToUser,
         );
       case panelNorth:
         return StaticHeroGamePanel(
@@ -3070,6 +3073,11 @@ class ActivePanelView extends StatelessWidget {
           onHandCardTap: onHandCardTap,
           onPlotCardTap: onPlotCardTap,
           onSwapCardDrop: onSwapCardDrop,
+          currentProfileUserID: currentProfileUserID,
+          comradeUserIDs: comradeUserIDs,
+          incomingComradeRequestUserIDs: incomingComradeRequestUserIDs,
+          outgoingComradeRequestUserIDs: outgoingComradeRequestUserIDs,
+          onComradeRequestToUser: onComradeRequestToUser,
         );
     }
   }

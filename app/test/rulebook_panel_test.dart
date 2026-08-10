@@ -37,7 +37,7 @@ void main() {
     await tester.tap(find.byKey(const Key('rules-tab')));
     await tester.pumpAndSettle();
 
-    expect(kolkhozBaseRulebook, hasLength(40));
+    expect(kolkhozBaseRulebook, hasLength(41));
     expect(find.text(kolkhozBaseRulebookTitle.toUpperCase()), findsOneWidget);
     expect(find.text(kolkhozBaseRulebookPlayerCount), findsOneWidget);
     expect(find.text('1. Game Setup (Игровой Набор):'), findsOneWidget);

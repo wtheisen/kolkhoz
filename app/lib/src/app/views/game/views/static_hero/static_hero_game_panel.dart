@@ -1,25 +1,72 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:simple_animations/simple_animations.dart';
 import 'package:kolkhoz_app/src/app/settings/settings.dart';
 import 'package:kolkhoz_app/src/app/settings/game_motion.dart';
 import 'package:kolkhoz_app/src/app/views/game/game_controller/models/assignment_projection.dart';
 import 'package:kolkhoz_app/src/app/views/game/game_controller/models/controller_projection.dart';
 import 'package:kolkhoz_app/src/app/views/game/game_controller/models/game_constants.dart';
 import 'package:kolkhoz_app/src/app/views/game/game_controller/models/render_model.dart';
-import 'package:kolkhoz_app/src/app/views/game/views/brigade/brigade_view.dart'
-    show HeroMedalPulse;
 import 'package:kolkhoz_app/src/app/views/game/views/brigade/planning_phase_view.dart';
 import 'package:kolkhoz_app/src/app/views/game/views/components/board_widgets.dart';
 import 'package:kolkhoz_app/src/app/views/game/views/components/display/plot_display.dart';
 import 'package:kolkhoz_app/src/app/views/game/views/fields/fields_view.dart';
 import 'package:kolkhoz_app/src/app/views/game/views/plots/plots_view.dart';
+import 'package:kolkhoz_app/src/app/profile/views/player_profile_panel.dart';
 import 'package:kolkhoz_app/src/app/views/shared/chrome_button.dart';
 import 'package:kolkhoz_app/src/app/views/shared/design_tokens.dart';
 import 'package:kolkhoz_app/src/app/views/shared/field_plan_assets.dart';
 import 'package:kolkhoz_app/src/app/views/shared/field_plan_typography.dart';
 
 enum StaticHeroGamePanelKind { brigade, fields, north }
+
+class HeroMedalPulse extends StatelessWidget {
+  const HeroMedalPulse({required this.active, required this.child, super.key});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = GameMotion.of(context);
+    if (!active) {
+      return child;
+    }
+    if (!motion.enabled) {
+      return KeyedSubtree(
+        key: const ValueKey('hero-medal-warning'),
+        child: child,
+      );
+    }
+    return Semantics(
+      label: 'One trick from Hero of Socialist Labor',
+      child: MirrorAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: motion.heroMedalPulse,
+        curve: GameMotion.ambientPulseCurve,
+        builder: (context, value, child) => DecoratedBox(
+          key: const ValueKey('hero-medal-warning'),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(
+                  0xffffd75a,
+                ).withValues(alpha: 0.28 + value * 0.5),
+                blurRadius: 3 + value * 6,
+                spreadRadius: value * 2,
+              ),
+            ],
+          ),
+          child: Transform.scale(scale: 1 + value * 0.12, child: child),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
 
 const _brigadePosterLayoutHeight = 410.0;
 const _staticHeroCompactHeaderClearance = 54.0;
@@ -150,6 +197,11 @@ class StaticHeroGamePanel extends StatelessWidget {
     this.onHandCardTap,
     this.onPlotCardTap,
     this.onSwapCardDrop,
+    this.currentProfileUserID,
+    this.comradeUserIDs = const {},
+    this.incomingComradeRequestUserIDs = const {},
+    this.outgoingComradeRequestUserIDs = const {},
+    this.onComradeRequestToUser,
     super.key,
   });
 
@@ -166,6 +218,11 @@ class StaticHeroGamePanel extends StatelessWidget {
   final ValueChanged<String>? onHandCardTap;
   final void Function(String cardID, String zone)? onPlotCardTap;
   final SwapCardDropCallback? onSwapCardDrop;
+  final String? currentProfileUserID;
+  final Set<String> comradeUserIDs;
+  final Set<String> incomingComradeRequestUserIDs;
+  final Set<String> outgoingComradeRequestUserIDs;
+  final Future<void> Function(String userID)? onComradeRequestToUser;
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +277,7 @@ class StaticHeroGamePanel extends StatelessWidget {
                   child: Align(
                     alignment: const Alignment(0, 0.3),
                     child: SizedBox(
+                      key: const Key('static-hero-brigade-content'),
                       width: constraints.maxWidth,
                       height: math.min(
                         math.max(
@@ -244,6 +302,13 @@ class StaticHeroGamePanel extends StatelessWidget {
                         onHandCardTap: onHandCardTap,
                         onPlotCardTap: onPlotCardTap,
                         onSwapCardDrop: onSwapCardDrop,
+                        currentProfileUserID: currentProfileUserID,
+                        comradeUserIDs: comradeUserIDs,
+                        incomingComradeRequestUserIDs:
+                            incomingComradeRequestUserIDs,
+                        outgoingComradeRequestUserIDs:
+                            outgoingComradeRequestUserIDs,
+                        onComradeRequestToUser: onComradeRequestToUser,
                       ),
                     ),
                   ),
@@ -279,6 +344,11 @@ class _BrigadePosterContent extends StatefulWidget {
     this.onHandCardTap,
     this.onPlotCardTap,
     this.onSwapCardDrop,
+    this.currentProfileUserID,
+    this.comradeUserIDs = const {},
+    this.incomingComradeRequestUserIDs = const {},
+    this.outgoingComradeRequestUserIDs = const {},
+    this.onComradeRequestToUser,
   });
 
   final TableViewModel model;
@@ -292,6 +362,11 @@ class _BrigadePosterContent extends StatefulWidget {
   final ValueChanged<String>? onHandCardTap;
   final void Function(String cardID, String zone)? onPlotCardTap;
   final SwapCardDropCallback? onSwapCardDrop;
+  final String? currentProfileUserID;
+  final Set<String> comradeUserIDs;
+  final Set<String> incomingComradeRequestUserIDs;
+  final Set<String> outgoingComradeRequestUserIDs;
+  final Future<void> Function(String userID)? onComradeRequestToUser;
 
   @override
   State<_BrigadePosterContent> createState() => _BrigadePosterContentState();
@@ -342,24 +417,42 @@ class _BrigadePosterContentState extends State<_BrigadePosterContent> {
                         ? profileRect.top - plotProfileGap * 2
                         : size.height - profileRect.bottom - plotProfileGap * 2,
                   );
+                  final plotRect = Rect.fromLTWH(
+                    isLeftColumn
+                        ? profileRect.right - plotWidth
+                        : profileRect.left,
+                    isTopRow
+                        ? profileRect.top - plotProfileGap - plotHeight
+                        : profileRect.bottom + plotProfileGap,
+                    plotWidth,
+                    plotHeight,
+                  );
+                  final inspecting = inspectedSeatID == seat.id;
+                  final inspectedHorizontalShift = plotRect.left < 0
+                      ? -plotRect.left
+                      : plotRect.right > size.width
+                      ? size.width - plotRect.right
+                      : 0.0;
                   return _BrigadePlotZone(
                     seat: seat,
-                    rect: Rect.fromLTWH(
-                      isLeftColumn
-                          ? profileRect.right - plotWidth
-                          : profileRect.left,
-                      isTopRow
-                          ? profileRect.top - plotProfileGap - plotHeight
-                          : profileRect.bottom + plotProfileGap,
-                      plotWidth,
-                      plotHeight,
-                    ),
+                    rect: inspecting
+                        ? plotRect.shift(Offset(inspectedHorizontalShift, 0))
+                        : plotRect,
                     isLeftColumn: isLeftColumn,
                     isTopRow: isTopRow,
                     contentScale: contentScale,
                     model: model,
                     tokens: widget.tokens,
-                    inspecting: inspectedSeatID == seat.id,
+                    language: widget.language,
+                    inspecting: inspecting,
+                    onClose: () => setState(() => inspectedSeatID = null),
+                    currentProfileUserID: widget.currentProfileUserID,
+                    comradeUserIDs: widget.comradeUserIDs,
+                    incomingComradeRequestUserIDs:
+                        widget.incomingComradeRequestUserIDs,
+                    outgoingComradeRequestUserIDs:
+                        widget.outgoingComradeRequestUserIDs,
+                    onComradeRequestToUser: widget.onComradeRequestToUser,
                     onPlotCardTap: widget.onPlotCardTap,
                     onSwapCardDrop: widget.onSwapCardDrop,
                   );
@@ -1000,7 +1093,14 @@ class _BrigadePlotZone extends StatelessWidget {
     required this.contentScale,
     required this.model,
     required this.tokens,
+    required this.language,
     required this.inspecting,
+    required this.onClose,
+    this.currentProfileUserID,
+    this.comradeUserIDs = const {},
+    this.incomingComradeRequestUserIDs = const {},
+    this.outgoingComradeRequestUserIDs = const {},
+    this.onComradeRequestToUser,
     this.onPlotCardTap,
     this.onSwapCardDrop,
   });
@@ -1012,7 +1112,14 @@ class _BrigadePlotZone extends StatelessWidget {
   final double contentScale;
   final TableViewModel model;
   final DesignTokens tokens;
+  final KolkhozLanguage language;
   final bool inspecting;
+  final VoidCallback onClose;
+  final String? currentProfileUserID;
+  final Set<String> comradeUserIDs;
+  final Set<String> incomingComradeRequestUserIDs;
+  final Set<String> outgoingComradeRequestUserIDs;
+  final Future<void> Function(String userID)? onComradeRequestToUser;
   final void Function(String cardID, String zone)? onPlotCardTap;
   final SwapCardDropCallback? onSwapCardDrop;
 
@@ -1123,7 +1230,22 @@ class _BrigadePlotZone extends StatelessWidget {
                 ),
               ),
               if (inspecting)
-                Positioned.fill(child: _PosterPlayerInfo(seat: seat)),
+                Positioned.fill(
+                  child: _PosterPlayerInfo(
+                    seat: seat,
+                    tokens: tokens,
+                    language: language,
+                    maxTricks: model.table.maxTricks,
+                    onClose: onClose,
+                    currentProfileUserID: currentProfileUserID,
+                    comradeUserIDs: comradeUserIDs,
+                    incomingComradeRequestUserIDs:
+                        incomingComradeRequestUserIDs,
+                    outgoingComradeRequestUserIDs:
+                        outgoingComradeRequestUserIDs,
+                    onComradeRequestToUser: onComradeRequestToUser,
+                  ),
+                ),
             ],
           ),
         ),
@@ -1480,47 +1602,422 @@ class _NorthYearPosterRow extends StatelessWidget {
 }
 
 class _PosterPlayerInfo extends StatelessWidget {
-  const _PosterPlayerInfo({required this.seat});
+  const _PosterPlayerInfo({
+    required this.seat,
+    required this.tokens,
+    required this.language,
+    required this.maxTricks,
+    required this.onClose,
+    this.currentProfileUserID,
+    this.comradeUserIDs = const {},
+    this.incomingComradeRequestUserIDs = const {},
+    this.outgoingComradeRequestUserIDs = const {},
+    this.onComradeRequestToUser,
+  });
 
   final Seat seat;
+  final DesignTokens tokens;
+  final KolkhozLanguage language;
+  final int maxTricks;
+  final VoidCallback onClose;
+  final String? currentProfileUserID;
+  final Set<String> comradeUserIDs;
+  final Set<String> incomingComradeRequestUserIDs;
+  final Set<String> outgoingComradeRequestUserIDs;
+  final Future<void> Function(String userID)? onComradeRequestToUser;
+
+  @override
+  Widget build(BuildContext context) {
+    final statuses = [
+      if (seat.isViewer) language.strings.tabledisplayYou,
+      if (seat.isCurrentTurn) language.strings.kolkhozappCurrentTurn,
+      if (seat.isBrigadeLeader) language.strings.kolkhozappBrigadeLeader,
+    ];
+    final stats = [
+      (language.strings.kolkhozappScore, seat.visibleScore.toString()),
+      (language.strings.kolkhozappMedals, '${seat.medals}/$maxTricks'),
+      (
+        language.strings.kolkhozappHand,
+        math.max(seat.hand.length, seat.hiddenHandCount).toString(),
+      ),
+      (
+        language.strings.kolkhozappCellar,
+        (seat.plot.hidden.length +
+                seat.plot.stacks.fold<int>(
+                  0,
+                  (total, stack) => total + stack.hidden.length,
+                ))
+            .toString(),
+      ),
+      (
+        language.strings.kolkhozappPlot,
+        (seat.plot.revealed.length +
+                seat.plot.stacks.fold<int>(
+                  0,
+                  (total, stack) => total + stack.revealed.length,
+                ))
+            .toString(),
+      ),
+      if (seat.profileStats != null)
+        (
+          language.strings.kolkhozappRating,
+          seat.profileStats!.rating.toString(),
+        ),
+    ];
+    final profileUserID = seat.profileUserID;
+    final showComradeAction =
+        profileUserID != null &&
+        profileUserID != currentProfileUserID &&
+        onComradeRequestToUser != null;
+    final isComrade =
+        profileUserID != null && comradeUserIDs.contains(profileUserID);
+    final hasIncomingRequest =
+        profileUserID != null &&
+        incomingComradeRequestUserIDs.contains(profileUserID);
+    final hasOutgoingRequest =
+        profileUserID != null &&
+        outgoingComradeRequestUserIDs.contains(profileUserID);
+    final comradeActionLabel = isComrade
+        ? language.strings.kolkhozappComrade
+        : hasOutgoingRequest
+        ? language.strings.kolkhozappPending
+        : hasIncomingRequest
+        ? language.strings.kolkhozappAccept
+        : language.strings.kolkhozappAddComrade;
+    final comradeActionIcon = isComrade
+        ? 'assets/art/field_plan/shared/pictograms/comrade.png'
+        : hasOutgoingRequest
+        ? 'assets/art/field_plan/shared/pictograms/status-connecting.png'
+        : 'assets/art/field_plan/shared/pictograms/add-friend.png';
+    final comradeActionEnabled =
+        showComradeAction && !isComrade && !hasOutgoingRequest;
+    return Container(
+      key: Key('player-info-panel-${seat.id}'),
+      decoration: BoxDecoration(
+        color: const Color(0xff161a18).withValues(alpha: 0.97),
+        border: Border.all(color: tokens.colors.gold, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.colors.black.withValues(alpha: 0.48),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 5,
+            right: 5,
+            top: 5,
+            bottom: 5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: tokens.colors.gold.withValues(alpha: 0.35),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(
+                width: 440,
+                height: 108,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 9),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PlayerProfilePortraitImage(
+                        key: Key('player-info-portrait-${seat.id}'),
+                        tokens: tokens,
+                        asset: seat.portraitAsset,
+                        size: 76,
+                        selected: seat.isCurrentTurn || seat.isViewer,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        language.strings.kolkhozappPlayer
+                                            .toUpperCase(),
+                                        style: fieldPlanBodyStrongTextStyle
+                                            .copyWith(
+                                              color: tokens.colors.gold,
+                                              fontSize: 8,
+                                              letterSpacing: 1.2,
+                                            ),
+                                      ),
+                                      Text(
+                                        seat.name.toUpperCase(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: fieldPlanDisplayTextStyle
+                                            .copyWith(
+                                              color: tokens.colors.cream,
+                                              fontSize: 18,
+                                              letterSpacing: 0.8,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                for (final status in statuses.take(2)) ...[
+                                  const SizedBox(width: 5),
+                                  _PosterProfileChip(
+                                    label: status,
+                                    active:
+                                        status ==
+                                        language.strings.kolkhozappCurrentTurn,
+                                    tokens: tokens,
+                                  ),
+                                ],
+                                if (showComradeAction) ...[
+                                  const SizedBox(width: 5),
+                                  TactileButton(
+                                    key: Key('player-info-comrade-${seat.id}'),
+                                    semanticLabel: comradeActionLabel,
+                                    onPressed: comradeActionEnabled
+                                        ? () => unawaited(
+                                            onComradeRequestToUser!(
+                                              profileUserID,
+                                            ),
+                                          )
+                                        : null,
+                                    pressTravel: 1,
+                                    hoverLift: -0.5,
+                                    hoverScale: 1.025,
+                                    child: Opacity(
+                                      opacity: comradeActionEnabled ? 1 : 0.66,
+                                      child: Container(
+                                        width: 86,
+                                        height: 21,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: hasIncomingRequest
+                                              ? tokens.colors.red.withValues(
+                                                  alpha: 0.72,
+                                                )
+                                              : tokens.colors.gold.withValues(
+                                                  alpha: 0.16,
+                                                ),
+                                          border: Border.all(
+                                            color: tokens.colors.gold
+                                                .withValues(alpha: 0.72),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Image.asset(
+                                              comradeActionIcon,
+                                              width: 11,
+                                              height: 11,
+                                              filterQuality: FilterQuality.high,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                comradeActionLabel
+                                                    .toUpperCase(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style:
+                                                    fieldPlanBodyStrongTextStyle
+                                                        .copyWith(
+                                                          color: tokens
+                                                              .colors
+                                                              .cream,
+                                                          fontSize: 7,
+                                                          letterSpacing: 0.35,
+                                                        ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(width: 5),
+                                TactileButton(
+                                  key: Key('player-info-close-${seat.id}'),
+                                  semanticLabel:
+                                      language.strings.kolkhozappCancel,
+                                  onPressed: onClose,
+                                  pressTravel: 1,
+                                  hoverLift: -0.5,
+                                  hoverScale: 1.04,
+                                  child: Container(
+                                    width: 21,
+                                    height: 21,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: tokens.colors.red.withValues(
+                                        alpha: 0.72,
+                                      ),
+                                      border: Border.all(
+                                        color: tokens.colors.gold.withValues(
+                                          alpha: 0.72,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '×',
+                                      style: fieldPlanDisplayTextStyle.copyWith(
+                                        color: tokens.colors.cream,
+                                        fontSize: 15,
+                                        height: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  for (final (index, stat)
+                                      in stats.indexed) ...[
+                                    if (index > 0) const SizedBox(width: 4),
+                                    Expanded(
+                                      child: _PosterProfileStat(
+                                        key: Key(
+                                          'player-info-stat-${seat.id}-$index',
+                                        ),
+                                        label: stat.$1,
+                                        value: stat.$2,
+                                        prominent: index == 0,
+                                        tokens: tokens,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PosterProfileChip extends StatelessWidget {
+  const _PosterProfileChip({
+    required this.label,
+    required this.active,
+    required this.tokens,
+  });
+
+  final String label;
+  final bool active;
+  final DesignTokens tokens;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      key: Key('player-info-panel-${seat.id}'),
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xff20231f).withValues(alpha: 0.94),
-        border: Border.all(color: const Color(0xffefe0b7), width: 2),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              seat.name.toUpperCase(),
-              style: const TextStyle(
-                fontFamily: fieldPlanDisplayFontFamily,
-                color: Color(0xffffdc65),
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'PLAYER  ·  SCORE ${seat.visibleScore}  ·  HAND ${seat.hand.length + seat.hiddenHandCount}',
-              style: const TextStyle(
-                fontFamily: fieldPlanDisplayFontFamily,
-                color: Color(0xffffecc2),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.7,
-              ),
-            ),
-          ],
+        color: active
+            ? tokens.colors.red.withValues(alpha: 0.72)
+            : tokens.colors.gold.withValues(alpha: 0.16),
+        border: Border.all(
+          color: active
+              ? tokens.colors.gold.withValues(alpha: 0.78)
+              : tokens.colors.gold.withValues(alpha: 0.38),
         ),
+      ),
+      child: Text(
+        label.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: fieldPlanBodyStrongTextStyle.copyWith(
+          color: active ? tokens.colors.cream : tokens.colors.gold,
+          fontSize: 7,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+class _PosterProfileStat extends StatelessWidget {
+  const _PosterProfileStat({
+    required this.label,
+    required this.value,
+    required this.prominent,
+    required this.tokens,
+    super.key,
+  });
+
+  final String label;
+  final String value;
+  final bool prominent;
+  final DesignTokens tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      decoration: BoxDecoration(
+        color: prominent
+            ? tokens.colors.red.withValues(alpha: 0.54)
+            : tokens.colors.black.withValues(alpha: 0.32),
+        border: Border.all(
+          color: prominent
+              ? tokens.colors.gold.withValues(alpha: 0.72)
+              : tokens.colors.steel.withValues(alpha: 0.42),
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: fieldPlanBodyTextStyle.copyWith(
+              color: tokens.colors.creamDim,
+              fontSize: 7,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: fieldPlanDisplayTextStyle.copyWith(
+              color: prominent ? tokens.colors.goldBright : tokens.colors.cream,
+              fontSize: 14,
+              height: 0.9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }

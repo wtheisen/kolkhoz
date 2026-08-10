@@ -762,33 +762,6 @@ void registerTutorialAndLayoutTests() {
     );
   });
 
-  testWidgets('compact fallback keeps four seat columns in landscape', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(667, 375));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: BrigadePanel(
-            model: runtimeModel(),
-            tokens: defaultDesignTokens,
-            language: KolkhozLanguage.en,
-            compact: true,
-          ),
-        ),
-      ),
-    );
-
-    final seatPositions = tester
-        .widgetList<BrigadePlayerColumn>(find.byType(BrigadePlayerColumn))
-        .map((seat) => tester.getTopLeft(find.byWidget(seat)))
-        .toList();
-    expect(seatPositions, hasLength(4));
-    expect(seatPositions.map((position) => position.dy).toSet(), hasLength(1));
-  });
-
   testWidgets('player portrait expands in-game player info in place', (
     tester,
   ) async {
@@ -812,41 +785,19 @@ void registerTutorialAndLayoutTests() {
 
     expect(find.byType(Dialog), findsNothing);
     expect(find.byKey(const Key('player-info-panel-0')), findsOneWidget);
+    expect(find.byKey(const Key('player-info-portrait-0')), findsOneWidget);
+    for (var index = 0; index < 5; index += 1) {
+      expect(find.byKey(Key('player-info-stat-0-$index')), findsOneWidget);
+    }
     expect(find.textContaining('PLAYER'), findsOneWidget);
     expect(find.textContaining('SCORE'), findsOneWidget);
     expect(find.textContaining('HAND'), findsOneWidget);
-  });
 
-  testWidgets('expanded player info closes through a tactile footer', (
-    tester,
-  ) async {
-    var closed = false;
-    final model = runtimeModel();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SizedBox(
-          width: 360,
-          height: 420,
-          child: ExpandedPlayerInfoPanel(
-            seat: model.table.seats.first,
-            tokens: defaultDesignTokens,
-            language: KolkhozLanguage.en,
-            maxTricks: model.table.maxTricks,
-            onClose: () => closed = true,
-          ),
-        ),
-      ),
-    );
-
-    final closeSemantics = find.byWidgetPredicate(
-      (widget) =>
-          widget is Semantics &&
-          widget.properties.button == true &&
-          widget.properties.label == 'Cancel',
-    );
-    expect(closeSemantics, findsOneWidget);
-    await tester.tap(closeSemantics);
-    expect(closed, isTrue);
+    tester
+        .widget<TactileButton>(find.byKey(const Key('player-info-close-0')))
+        .onPressed!();
+    await tester.pump();
+    expect(find.byKey(const Key('player-info-panel-0')), findsNothing);
   });
 
   test('brigade display helpers project column geometry', () {

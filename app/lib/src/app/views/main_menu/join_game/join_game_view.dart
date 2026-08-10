@@ -56,18 +56,10 @@ class JoinGameView extends StatefulWidget {
   final Future<void> Function(String userID)? onComradeRequestToUser;
   final MainMenuController? mainMenuController;
   final ProfileController? profileController;
-  final Future<void> Function(
-    Uri baseURL,
-    String inviteCode,
-    int? preferredPlayerID,
-  )
+  final Future<void> Function(String inviteCode, int? preferredPlayerID)
   onJoinOnline;
-  final Future<void> Function(Uri baseURL, String sessionID)? onWatchOnline;
-  final Future<String> Function(
-    Uri baseURL,
-    bool rankedOnly,
-    bool comradesOnly,
-  )?
+  final Future<void> Function(String sessionID)? onWatchOnline;
+  final Future<String> Function(bool rankedOnly, bool comradesOnly)?
   onMatchmakeOnline;
   final Future<void> Function(int playerID)? onKickOnlinePlayer;
   final VoidCallback onEnterOnlineGame;
@@ -203,12 +195,12 @@ class _OnlinePanelState extends State<JoinGameView> {
   Future<void> joinSession(OnlineSessionListing session) async {
     await runOnlineAction(() async {
       if (session.started) {
-        await widget.onWatchOnline?.call(onlineServerURL, session.sessionID);
+        await widget.onWatchOnline?.call(session.sessionID);
         setStatus('WATCHING ${session.shortID}');
         return;
       }
       final seat = session.openSeats.isEmpty ? null : session.openSeats.first;
-      await widget.onJoinOnline(onlineServerURL, session.sessionID, seat);
+      await widget.onJoinOnline(session.sessionID, seat);
       setStatus(
         widget.language.strings.kolkhozappJoinedValue1(value1: session.shortID),
       );
@@ -264,11 +256,7 @@ class _OnlinePanelState extends State<JoinGameView> {
 
   Future<void> join() async {
     await runOnlineAction(() async {
-      await widget.onJoinOnline(
-        onlineServerURL,
-        inviteController.text.trim(),
-        null,
-      );
+      await widget.onJoinOnline(inviteController.text.trim(), null);
       setStatus(
         widget.language.strings.kolkhozappJoinedValue1(
           value1: inviteController.text.trim(),
@@ -283,11 +271,7 @@ class _OnlinePanelState extends State<JoinGameView> {
       return;
     }
     await runOnlineAction(() async {
-      final inviteCode = await widget.onMatchmakeOnline!(
-        onlineServerURL,
-        true,
-        false,
-      );
+      final inviteCode = await widget.onMatchmakeOnline!(true, false);
       setStatus(
         widget.language.strings.kolkhozappJoinedValue1(value1: inviteCode),
       );

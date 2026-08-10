@@ -148,7 +148,7 @@ class _CloudAuthPanelState extends State<CloudAuthView> {
           child: Text(
             status,
             style: kolkhozFontStyle.copyWith(
-              color: widget.tokens.colors.creamDim,
+              color: widget.tokens.colors.cardInk,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),

@@ -167,7 +167,6 @@ class StandaloneLobby extends StatelessWidget {
     required this.showingRules,
     required this.showingOnline,
     required this.onHostOnline,
-    this.onHostOnlineSeries,
     this.onInviteOnlineComrades,
     required this.onJoinOnline,
     this.onWatchOnline,
@@ -280,42 +279,25 @@ class StandaloneLobby extends StatelessWidget {
   final String? cloudAuthMessage;
   final bool cloudAuthIsError;
   final Future<String> Function(
-    Uri baseURL,
     List<KolkhozPlayerController> controllers,
     bool enterImmediately,
     bool ranked,
     bool browserJoinable,
+    int bestOf,
   )
   onHostOnline;
-  final Future<String> Function(
-    Uri,
-    List<KolkhozPlayerController>,
-    bool,
-    bool,
-    bool,
-    int,
-  )?
-  onHostOnlineSeries;
   final Future<void> Function(String sessionID, List<String> userIDs)?
   onInviteOnlineComrades;
-  final Future<void> Function(
-    Uri baseURL,
-    String inviteCode,
-    int? preferredPlayerID,
-  )
+  final Future<void> Function(String inviteCode, int? preferredPlayerID)
   onJoinOnline;
-  final Future<void> Function(Uri baseURL, String sessionID)? onWatchOnline;
+  final Future<void> Function(String sessionID)? onWatchOnline;
   final void Function(
     List<KolkhozPlayerController> controllers,
     List<String> lobbySeats,
     bool browserJoinable,
   )?
   onRememberStartedSetup;
-  final Future<String> Function(
-    Uri baseURL,
-    bool rankedOnly,
-    bool comradesOnly,
-  )?
+  final Future<String> Function(bool rankedOnly, bool comradesOnly)?
   onMatchmakeOnline;
   final Future<void> Function(int playerID)? onKickOnlinePlayer;
   final VoidCallback onEnterOnlineGame;
@@ -385,6 +367,7 @@ class StandaloneLobby extends StatelessWidget {
                     : 640.0;
                 final wide = usableWidth >= 560 && usableWidth > usableHeight;
                 final shortLandscape = wide && usableHeight < 520;
+                final compactRail = shortLandscape || !wide;
                 final showCornerProfile =
                     profileFeaturesEnabled && wide && usableHeight >= 620;
                 final outerPadding = shortLandscape
@@ -418,9 +401,7 @@ class StandaloneLobby extends StatelessWidget {
                 final panelHeight = wide
                     ? math.max(280.0, contentHeight - panelTop)
                     : math.max(440.0, usableHeight * 0.72);
-                final railHeight = wide
-                    ? contentHeight
-                    : (usableHeight * 0.38).clamp(250.0, 360.0);
+                final railHeight = wide ? contentHeight : 334.0;
 
                 final menuRail = FocusTraversalGroup(
                   policy: WidgetOrderTraversalPolicy(),
@@ -430,7 +411,7 @@ class StandaloneLobby extends StatelessWidget {
                     child: _FieldPlanMenuRail(
                       language: language,
                       appearance: appearance,
-                      compact: shortLandscape,
+                      compact: compactRail,
                       showingHome: showingHome,
                       showingRules: showingRules,
                       showingOnline: showingOnline,
@@ -527,7 +508,6 @@ class StandaloneLobby extends StatelessWidget {
                       onRestartTutorialPressed: onRestartTutorialPressed,
                       onStart: onStart,
                       onHostOnline: onHostOnline,
-                      onHostOnlineSeries: onHostOnlineSeries,
                       onInviteOnlineComrades: onInviteOnlineComrades,
                       onJoinOnline: onJoinOnline,
                       onWatchOnline: onWatchOnline,
@@ -1511,7 +1491,6 @@ class _LobbyPanel extends StatelessWidget {
     this.onRestartTutorialPressed,
     required this.onStart,
     required this.onHostOnline,
-    required this.onHostOnlineSeries,
     required this.onInviteOnlineComrades,
     required this.onJoinOnline,
     required this.onWatchOnline,
@@ -1590,42 +1569,25 @@ class _LobbyPanel extends StatelessWidget {
   final VoidCallback? onRestartTutorialPressed;
   final VoidCallback onStart;
   final Future<String> Function(
-    Uri baseURL,
     List<KolkhozPlayerController> controllers,
     bool enterImmediately,
     bool ranked,
     bool browserJoinable,
+    int bestOf,
   )
   onHostOnline;
-  final Future<String> Function(
-    Uri,
-    List<KolkhozPlayerController>,
-    bool,
-    bool,
-    bool,
-    int,
-  )?
-  onHostOnlineSeries;
   final Future<void> Function(String sessionID, List<String> userIDs)?
   onInviteOnlineComrades;
-  final Future<void> Function(
-    Uri baseURL,
-    String inviteCode,
-    int? preferredPlayerID,
-  )
+  final Future<void> Function(String inviteCode, int? preferredPlayerID)
   onJoinOnline;
-  final Future<void> Function(Uri baseURL, String sessionID)? onWatchOnline;
+  final Future<void> Function(String sessionID)? onWatchOnline;
   final void Function(
     List<KolkhozPlayerController> controllers,
     List<String> lobbySeats,
     bool browserJoinable,
   )?
   onRememberStartedSetup;
-  final Future<String> Function(
-    Uri baseURL,
-    bool rankedOnly,
-    bool comradesOnly,
-  )?
+  final Future<String> Function(bool rankedOnly, bool comradesOnly)?
   onMatchmakeOnline;
   final Future<void> Function(int playerID)? onKickOnlinePlayer;
   final VoidCallback onEnterOnlineGame;
@@ -1681,7 +1643,6 @@ class _LobbyPanel extends StatelessWidget {
       compactRail: compactRail,
       onStart: onStart,
       onHostOnline: onHostOnline,
-      onHostOnlineSeries: onHostOnlineSeries,
       onInviteOnlineComrades: onInviteOnlineComrades,
       onComradeRequestToUser: onComradeRequestToUser,
       onRememberStartedSetup: onRememberStartedSetup,
@@ -1803,7 +1764,16 @@ class _LobbyPanel extends StatelessWidget {
         compactBinding: compactRail,
         keyPrefix: 'main-menu',
         retainedPages: {0: variantPanel},
-        child: activePanel,
+        child: creatingGame
+            ? activePanel
+            : Padding(
+                padding: EdgeInsets.only(
+                  left: compactRail
+                      ? mainMenuCompactNotebookContentInset
+                      : mainMenuNotebookContentInset,
+                ),
+                child: activePanel,
+              ),
       ),
     );
   }
@@ -1847,6 +1817,10 @@ enum KolkhozSettingsTab {
     };
   }
 }
+
+const settingsTabArrowWidth = 34.0;
+const mainMenuNotebookContentInset = 52.0;
+const mainMenuCompactNotebookContentInset = 38.0;
 
 class SettingsPanel extends StatefulWidget {
   const SettingsPanel({
@@ -2114,36 +2088,77 @@ class _SettingsPanelState extends State<SettingsPanel> {
         LayoutBuilder(
           builder: (context, constraints) {
             const spacing = optionsMenuTabSpacing;
+            final tabViewportWidth = math.max(
+              0.0,
+              constraints.maxWidth - settingsTabArrowWidth * 2 - spacing * 2,
+            );
             final tabWidth = math.max(
               92.0,
-              (constraints.maxWidth - spacing * 4) / 5,
+              (tabViewportWidth - spacing * 4) / 5,
             );
             final tabHeight = (tabWidth * 0.30).clamp(38.0, 52.0);
-            return SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: KolkhozDirectionalFocusGroup(
-                axis: Axis.horizontal,
-                child: Row(
-                  spacing: spacing,
-                  children: [
-                    for (final tab in KolkhozSettingsTab.values)
-                      KeyedSubtree(
-                        key: _tabKeys[tab],
-                        child: SizedBox(
-                          width: tabWidth,
-                          child: _SettingsTabButton(
-                            tokens: widget.tokens,
-                            label: tab.title(widget.language),
-                            iconAsset: tab.iconAsset,
-                            selected: selectedTab == tab,
-                            height: tabHeight,
-                            onPressed: () => _selectTab(tab),
-                          ),
-                        ),
-                      ),
-                  ],
+            final previousTab = selectedTab.index > 0
+                ? KolkhozSettingsTab.values[selectedTab.index - 1]
+                : null;
+            final nextTab =
+                selectedTab.index < KolkhozSettingsTab.values.length - 1
+                ? KolkhozSettingsTab.values[selectedTab.index + 1]
+                : null;
+            return Row(
+              children: [
+                _SettingsTabArrow(
+                  key: const Key('settings-tabs-previous'),
+                  tokens: widget.tokens,
+                  label: widget.language == KolkhozLanguage.en
+                      ? 'Previous settings section'
+                      : 'Предыдущий раздел настроек',
+                  icon: Icons.chevron_left,
+                  height: tabHeight,
+                  onPressed: previousTab == null
+                      ? null
+                      : () => _selectTab(previousTab),
                 ),
-              ),
+                const SizedBox(width: spacing),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: KolkhozDirectionalFocusGroup(
+                      axis: Axis.horizontal,
+                      child: Row(
+                        spacing: spacing,
+                        children: [
+                          for (final tab in KolkhozSettingsTab.values)
+                            KeyedSubtree(
+                              key: _tabKeys[tab],
+                              child: SizedBox(
+                                width: tabWidth,
+                                child: _SettingsTabButton(
+                                  tokens: widget.tokens,
+                                  label: tab.title(widget.language),
+                                  iconAsset: tab.iconAsset,
+                                  selected: selectedTab == tab,
+                                  height: tabHeight,
+                                  onPressed: () => _selectTab(tab),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: spacing),
+                _SettingsTabArrow(
+                  key: const Key('settings-tabs-next'),
+                  tokens: widget.tokens,
+                  label: widget.language == KolkhozLanguage.en
+                      ? 'Next settings section'
+                      : 'Следующий раздел настроек',
+                  icon: Icons.chevron_right,
+                  height: tabHeight,
+                  onPressed: nextTab == null ? null : () => _selectTab(nextTab),
+                ),
+              ],
             );
           },
         ),
@@ -2162,6 +2177,53 @@ class _SettingsPanelState extends State<SettingsPanel> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SettingsTabArrow extends StatelessWidget {
+  const _SettingsTabArrow({
+    super.key,
+    required this.tokens,
+    required this.label,
+    required this.icon,
+    required this.height,
+    this.onPressed,
+  });
+
+  final DesignTokens tokens;
+  final String label;
+  final IconData icon;
+  final double height;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: TactileButton(
+        semanticLabel: label,
+        enabled: onPressed != null,
+        onPressed: onPressed,
+        child: SizedBox(
+          width: settingsTabArrowWidth,
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ChromeButtonBackground(asset: chromeButtonSecondaryAsset),
+              Icon(
+                icon,
+                color: onPressed == null
+                    ? tokens.colors.steel.withValues(alpha: 0.5)
+                    : tokens.colors.cardInk,
+                size: 24,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

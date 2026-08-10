@@ -46,7 +46,6 @@ class CreateGameView extends StatefulWidget {
     required this.compactRail,
     required this.onStart,
     required this.onHostOnline,
-    this.onHostOnlineSeries,
     required this.onInviteOnlineComrades,
     required this.onComradeRequestToUser,
     required this.onRememberStartedSetup,
@@ -81,22 +80,13 @@ class CreateGameView extends StatefulWidget {
   final bool compactRail;
   final VoidCallback onStart;
   final Future<String> Function(
-    Uri baseURL,
-    List<KolkhozPlayerController> controllers,
-    bool enterImmediately,
-    bool ranked,
-    bool browserJoinable,
-  )
-  onHostOnline;
-  final Future<String> Function(
-    Uri baseURL,
     List<KolkhozPlayerController> controllers,
     bool enterImmediately,
     bool ranked,
     bool browserJoinable,
     int bestOf,
-  )?
-  onHostOnlineSeries;
+  )
+  onHostOnline;
   final Future<void> Function(String sessionID, List<String> userIDs)?
   onInviteOnlineComrades;
   final Future<void> Function(String userID)? onComradeRequestToUser;
@@ -249,24 +239,13 @@ class _VariantPanelState extends State<CreateGameView> {
       setOnlineStatus(null);
     });
     try {
-      if (bestOf == 1 || widget.onHostOnlineSeries == null) {
-        await widget.onHostOnline(
-          onlineServerURL,
-          effectiveControllers,
-          false,
-          false,
-          browserJoinable,
-        );
-      } else {
-        await widget.onHostOnlineSeries!(
-          onlineServerURL,
-          effectiveControllers,
-          false,
-          false,
-          browserJoinable,
-          bestOf,
-        );
-      }
+      await widget.onHostOnline(
+        effectiveControllers,
+        false,
+        false,
+        browserJoinable,
+        bestOf,
+      );
       rememberEffectiveSetup();
     } catch (exception) {
       if (!mounted) {

@@ -38,10 +38,12 @@ const optionsMenuActionHeight = 34.0;
 const optionsMenuActionHorizontalPadding = 12.0;
 const optionsMenuActionContentSpacing = 7.0;
 const optionsMenuActionIconSize = 15.0;
-const optionsChromeToggleSize = 48.0;
+const optionsChromeToggleWidth = 82.0;
+const optionsChromeToggleHeight = 68.0;
 const optionsChromeToggleIconSize = 25.0;
 const optionsCardBackPreviewWidth = 34.0;
 const optionsCardBackPreviewHeight = 48.0;
+const optionsCardBackChoiceWidth = 60.0;
 const optionsSessionTwoColumnMinWidth = 720.0;
 const optionsSessionColumnSpacing = 16.0;
 
@@ -825,12 +827,14 @@ class OptionsDisplayControls extends StatelessWidget {
               OptionsChromeToggle(
                 iconPath: language.toggleIconAsset,
                 label: language.toggleTitle,
+                caption: language.strings.lobbyLanguage,
                 tokens: tokens,
                 onPressed: onLanguageToggle,
               ),
               OptionsChromeToggle(
                 iconPath: appearance.toggleIconAsset,
                 label: appearance.toggleTitle(language),
+                caption: language.strings.lobbyTheme,
                 tokens: tokens,
                 onPressed: onAppearanceToggle,
               ),
@@ -845,6 +849,7 @@ class OptionsDisplayControls extends StatelessWidget {
                     : soundEnabled
                     ? 'Выключить звуковые сигналы'
                     : 'Включить звуковые сигналы',
+                caption: language == KolkhozLanguage.en ? 'Sound' : 'Звук',
                 tokens: tokens,
                 onPressed: onSoundEnabledChanged == null
                     ? null
@@ -861,6 +866,19 @@ class OptionsDisplayControls extends StatelessWidget {
             onChanged: onAnimationSpeedChanged,
           ),
         ),
+        if (onCardBackChanged != null) ...[
+          Divider(color: tokens.colors.gold.withValues(alpha: 0.28)),
+          Padding(
+            padding: const EdgeInsets.only(left: 56),
+            child: OptionsCardBackPicker(
+              selected: cardBack,
+              tokens: tokens,
+              language: language,
+              onChanged: onCardBackChanged,
+              unlockedCardBacks: unlockedCardBacks,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -943,7 +961,8 @@ class OptionsCardBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardBackLabel = cardBack.label(language);
-    final label = unlocked ? cardBackLabel : '$cardBackLabel (locked)';
+    final lockedLabel = language == KolkhozLanguage.en ? 'locked' : 'закрыто';
+    final label = unlocked ? cardBackLabel : '$cardBackLabel ($lockedLabel)';
     final borderColor = selected
         ? tokens.colors.gold
         : tokens.colors.gold.withValues(alpha: 0.32);
@@ -956,46 +975,82 @@ class OptionsCardBackButton extends StatelessWidget {
         semanticLabel: label,
         enabled: onPressed != null,
         onPressed: onPressed,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: tokens.colors.black.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: borderColor, width: selected ? 2 : 1),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: SizedBox(
-              width: optionsCardBackPreviewWidth,
-              height: optionsCardBackPreviewHeight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      cardBack.displayedAssetPathFor(
-                        dark: !tokens.usesLightAppearance,
+        child: SizedBox(
+          width: optionsCardBackChoiceWidth,
+          child: Column(
+            spacing: 4,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.colors.black.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: borderColor,
+                    width: selected ? 2 : 1,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: SizedBox(
+                    width: optionsCardBackPreviewWidth,
+                    height: optionsCardBackPreviewHeight,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            cardBack.displayedAssetPathFor(
+                              dark: !tokens.usesLightAppearance,
+                            ),
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.medium,
+                            color: unlocked
+                                ? null
+                                : tokens.colors.black.withValues(alpha: 0.58),
+                            colorBlendMode: unlocked ? null : BlendMode.srcATop,
+                          ),
+                          if (!unlocked)
+                            Center(
+                              child: Image.asset(
+                                'assets/ui/Icons/icon-lock.png',
+                                width: 20,
+                                height: 20,
+                                filterQuality: FilterQuality.none,
+                              ),
+                            ),
+                          if (selected)
+                            Align(
+                              alignment: Alignment.topRight,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: tokens.colors.gold,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.check,
+                                  size: 13,
+                                  color: tokens.colors.cardInk,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.medium,
-                      color: unlocked
-                          ? null
-                          : tokens.colors.black.withValues(alpha: 0.58),
-                      colorBlendMode: unlocked ? null : BlendMode.srcATop,
                     ),
-                    if (!unlocked)
-                      Center(
-                        child: Image.asset(
-                          'assets/ui/Icons/icon-lock.png',
-                          width: 20,
-                          height: 20,
-                          filterQuality: FilterQuality.none,
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              ChromePixelLabel(
+                cardBackLabel.toUpperCase(),
+                size: DisplayTextSize.caption2,
+                variant: selected
+                    ? DisplayTextWeight.bold
+                    : DisplayTextWeight.regular,
+                color: selected ? tokens.colors.gold : tokens.colors.creamDim,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+              ),
+            ],
           ),
         ),
       ),
@@ -1108,6 +1163,7 @@ class OptionsChromeToggle extends StatelessWidget {
   const OptionsChromeToggle({
     required this.iconPath,
     required this.label,
+    required this.caption,
     required this.tokens,
     this.onPressed,
     super.key,
@@ -1115,6 +1171,7 @@ class OptionsChromeToggle extends StatelessWidget {
 
   final String iconPath;
   final String label;
+  final String caption;
   final DesignTokens tokens;
   final VoidCallback? onPressed;
 
@@ -1131,8 +1188,8 @@ class OptionsChromeToggle extends StatelessWidget {
         pressTravel: 3,
         hoverScale: 1.06,
         child: SizedBox(
-          width: optionsChromeToggleSize,
-          height: optionsChromeToggleSize,
+          width: optionsChromeToggleWidth,
+          height: optionsChromeToggleHeight,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -1141,14 +1198,30 @@ class OptionsChromeToggle extends StatelessWidget {
                   asset: chromeButtonSecondaryAsset,
                 ),
               ),
-              Image.asset(
-                iconPath,
-                width: optionsChromeToggleIconSize,
-                height: optionsChromeToggleIconSize,
-                filterQuality: fieldPlanIcon
-                    ? FilterQuality.medium
-                    : FilterQuality.none,
-                isAntiAlias: fieldPlanIcon,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 7, 6, 6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 3,
+                  children: [
+                    Image.asset(
+                      iconPath,
+                      width: optionsChromeToggleIconSize,
+                      height: optionsChromeToggleIconSize,
+                      filterQuality: fieldPlanIcon
+                          ? FilterQuality.medium
+                          : FilterQuality.none,
+                      isAntiAlias: fieldPlanIcon,
+                    ),
+                    ChromePixelLabel(
+                      caption.toUpperCase(),
+                      size: DisplayTextSize.caption2,
+                      color: tokens.colors.cardInk,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

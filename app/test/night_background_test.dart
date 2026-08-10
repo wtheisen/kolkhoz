@@ -72,7 +72,7 @@ void main() {
           showingRules: false,
           showingOnline: false,
           onHostOnline: (_, _, _, _, _) async => 'session',
-          onJoinOnline: (_, _, _) async {},
+          onJoinOnline: (_, _) async {},
           onEnterOnlineGame: () {},
           onPresetChanged: (_) {},
           onCustomVariantsChanged: (_) {},

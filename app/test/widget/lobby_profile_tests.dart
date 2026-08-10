@@ -111,7 +111,7 @@ void registerLobbyAndProfileTests() {
             displayName: 'Игрок',
             profileController: profileController,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -156,7 +156,7 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: false,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -204,7 +204,7 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: false,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -261,9 +261,9 @@ void registerLobbyAndProfileTests() {
             playerControllers: KolkhozPlayerController.defaultControllers,
             showingRules: false,
             showingOnline: false,
-            onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+            onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -333,7 +333,7 @@ void registerLobbyAndProfileTests() {
           showingRules: false,
           showingOnline: false,
           onHostOnline: (_, _, _, _, _) async => 'session',
-          onJoinOnline: (_, _, _) async {},
+          onJoinOnline: (_, _) async {},
           onEnterOnlineGame: () {},
           onPresetChanged: (_) {},
           onCustomVariantsChanged: (_) {},
@@ -400,7 +400,7 @@ void registerLobbyAndProfileTests() {
           profileFeaturesEnabled: false,
           initialSettingsTab: KolkhozSettingsTab.display,
           onHostOnline: (_, _, _, _, _) async => 'session',
-          onJoinOnline: (_, _, _) async {},
+          onJoinOnline: (_, _) async {},
           onEnterOnlineGame: () {},
           onPresetChanged: (_) {},
           onCustomVariantsChanged: (_) {},
@@ -454,7 +454,7 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: false,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (variants) {
@@ -508,7 +508,7 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: false,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -534,10 +534,7 @@ void registerLobbyAndProfileTests() {
       return tester.widget<ChromeButtonBackground>(background).asset;
     }
 
-    expect(
-      backgroundAsset('Enemy of the People'),
-      chromeButtonSecondaryCurrentAsset,
-    );
+    expect(backgroundAsset('Enemy of the People'), chromeButtonSecondaryAsset);
     expect(backgroundAsset('Pass'), chromeButtonSecondaryAsset);
   });
 
@@ -565,7 +562,7 @@ void registerLobbyAndProfileTests() {
             showingProfile: true,
             initialSettingsTab: KolkhozSettingsTab.display,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -610,8 +607,124 @@ void registerLobbyAndProfileTests() {
     expect(displayTabRect.left, greaterThanOrEqualTo(0));
     expect(displayTabRect.right, lessThanOrEqualTo(844));
 
-    expect(findAppText('CARD BACKS'), findsNothing);
-    expect(selectedCardBack, isNull);
+    expect(find.byKey(const Key('settings-tabs-previous')), findsOneWidget);
+    expect(find.byKey(const Key('settings-tabs-next')), findsOneWidget);
+    expect(findAppText('CARD BACKS'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Harvest'));
+    await tester.pump();
+    expect(selectedCardBack, KolkhozCardBack.harvest);
+
+    await tester.tap(find.byKey(const Key('settings-tabs-previous')));
+    await tester.pumpAndSettle();
+    expect(findAppText('GAME CONTROLS'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-tabs-next')));
+    await tester.pumpAndSettle();
+    expect(findAppText('CARD BACKS'), findsOneWidget);
+  });
+
+  testWidgets('portrait settings rail fits without overflow', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StandaloneLobby(
+          tokens: defaultDesignTokens,
+          language: KolkhozLanguage.en,
+          appearance: KolkhozAppearance.dark,
+          onStart: () {},
+          onResumeLocalGame: () {},
+          selectedPreset: KolkhozGamePreset.kolkhoz,
+          customVariants: KolkhozGameVariants.kolkhoz,
+          playerControllers: KolkhozPlayerController.defaultControllers,
+          showingRules: false,
+          showingOnline: false,
+          showingProfile: true,
+          initialSettingsTab: KolkhozSettingsTab.assist,
+          onHostOnline: (_, _, _, _, _) async => 'session',
+          onJoinOnline: (_, _) async {},
+          onEnterOnlineGame: () {},
+          onPresetChanged: (_) {},
+          onCustomVariantsChanged: (_) {},
+          onPlayerControllersChanged: (_) {},
+          onRulesPressed: () {},
+          onOfflinePressed: () {},
+          onOnlinePressed: () {},
+          onTutorialPressed: () {},
+          onLanguageToggle: () {},
+          onAppearanceToggle: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('field-plan-menu-settings')), findsOneWidget);
+    expect(find.byKey(const Key('settings-tabs-previous')), findsOneWidget);
+    expect(find.byKey(const Key('settings-tabs-next')), findsOneWidget);
+    final bindingRect = tester.getRect(
+      find.byKey(const Key('main-menu-notebook-binding')),
+    );
+    final controlsRect = tester.getRect(findAppText('GAME CONTROLS'));
+    expect(controlsRect.left, greaterThanOrEqualTo(bindingRect.right + 8));
+  });
+
+  testWidgets('unavailable settings services retain readable actions', (
+    tester,
+  ) async {
+    Widget lobby(KolkhozSettingsTab tab) => MaterialApp(
+      home: SizedBox(
+        width: 844,
+        height: 520,
+        child: StandaloneLobby(
+          tokens: defaultDesignTokens,
+          language: KolkhozLanguage.en,
+          appearance: KolkhozAppearance.dark,
+          onStart: () {},
+          selectedPreset: KolkhozGamePreset.kolkhoz,
+          customVariants: KolkhozGameVariants.kolkhoz,
+          playerControllers: KolkhozPlayerController.defaultControllers,
+          showingRules: false,
+          showingOnline: false,
+          showingProfile: true,
+          initialSettingsTab: tab,
+          onHostOnline: (_, _, _, _, _) async => 'session',
+          onJoinOnline: (_, _) async {},
+          onEnterOnlineGame: () {},
+          onPresetChanged: (_) {},
+          onCustomVariantsChanged: (_) {},
+          onPlayerControllersChanged: (_) {},
+          onRulesPressed: () {},
+          onOfflinePressed: () {},
+          onOnlinePressed: () {},
+          onTutorialPressed: () {},
+          onLanguageToggle: () {},
+          onAppearanceToggle: () {},
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(lobby(KolkhozSettingsTab.comrades));
+    await tester.pumpAndSettle();
+    final unavailable = tester.widget<Text>(
+      find.text('Cloud profiles are not configured for this build.'),
+    );
+    expect(unavailable.style?.color, defaultDesignTokens.colors.cardInk);
+
+    await tester.pumpWidget(lobby(KolkhozSettingsTab.admin));
+    await tester.pumpAndSettle();
+    final retry = tester.widget<TactileTextButton>(
+      find.ancestor(
+        of: find.text('RETRY'),
+        matching: find.byType(TactileTextButton),
+      ),
+    );
+    expect(
+      retry.style?.foregroundColor?.resolve(<WidgetState>{}),
+      defaultDesignTokens.colors.cream,
+    );
   });
 
   testWidgets('lobby leaderboard renders players from the online client', (
@@ -692,7 +805,7 @@ void registerLobbyAndProfileTests() {
               ),
             ),
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -771,9 +884,9 @@ void registerLobbyAndProfileTests() {
             playerControllers: KolkhozPlayerController.defaultControllers,
             showingRules: false,
             showingOnline: false,
-            onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+            onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -864,9 +977,9 @@ void registerLobbyAndProfileTests() {
               playerControllers: KolkhozPlayerController.defaultControllers,
               showingRules: false,
               showingOnline: true,
-              onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+              onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                   'session',
-              onJoinOnline: (_, _, _) async {},
+              onJoinOnline: (_, _) async {},
               onEnterOnlineGame: () {},
               onPresetChanged: (_) {},
               onCustomVariantsChanged: (_) {},
@@ -907,9 +1020,9 @@ void registerLobbyAndProfileTests() {
               playerControllers: KolkhozPlayerController.defaultControllers,
               showingRules: false,
               showingOnline: false,
-              onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+              onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                   'session',
-              onJoinOnline: (_, _, _) async {},
+              onJoinOnline: (_, _) async {},
               onEnterOnlineGame: () {},
               onPresetChanged: (_) {},
               onCustomVariantsChanged: (_) {},
@@ -978,9 +1091,9 @@ void registerLobbyAndProfileTests() {
               playerControllers: KolkhozPlayerController.defaultControllers,
               showingRules: true,
               showingOnline: false,
-              onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+              onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                   'session',
-              onJoinOnline: (_, _, _) async {},
+              onJoinOnline: (_, _) async {},
               onEnterOnlineGame: () {},
               onPresetChanged: (_) {},
               onCustomVariantsChanged: (_) {},
@@ -1053,7 +1166,7 @@ void registerLobbyAndProfileTests() {
               totalLosses: 7,
             ),
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1158,7 +1271,7 @@ void registerLobbyAndProfileTests() {
             portraitAsset: 'worker1',
             profileStats: const KolkhozProfileStats(rating: 1125),
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1215,7 +1328,7 @@ void registerLobbyAndProfileTests() {
                 portraitAsset: 'worker1',
                 profileStats: const KolkhozProfileStats(),
                 onHostOnline: (_, _, _, _, _) async => 'session',
-                onJoinOnline: (_, _, _) async {},
+                onJoinOnline: (_, _) async {},
                 onEnterOnlineGame: () {},
                 onPresetChanged: (_) {},
                 onCustomVariantsChanged: (_) {},
@@ -1291,7 +1404,7 @@ void registerLobbyAndProfileTests() {
             cloudConfigured: true,
             cloudReady: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1340,9 +1453,9 @@ void registerLobbyAndProfileTests() {
             ),
             showingRules: false,
             showingOnline: false,
-            onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+            onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1436,7 +1549,7 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: false,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1513,9 +1626,9 @@ void registerLobbyAndProfileTests() {
             ),
             showingRules: false,
             showingOnline: false,
-            onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+            onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1579,9 +1692,9 @@ void registerLobbyAndProfileTests() {
             ),
             showingRules: false,
             showingOnline: false,
-            onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+            onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onRememberStartedSetup: (controllers, lobbySeats, browserJoinable) {
               rememberedControllers = controllers;
@@ -1672,16 +1785,17 @@ void registerLobbyAndProfileTests() {
               },
               onHostOnline:
                   (
-                    _,
                     controllers,
                     enterImmediatelyValue,
                     rankedValue,
                     browserJoinableValue,
+                    bestOf,
                   ) async {
                     hostedControllers = controllers;
                     enterImmediately = enterImmediatelyValue;
                     ranked = rankedValue;
                     expect(browserJoinableValue, isFalse);
+                    expect(bestOf, 1);
                     final updateJson = onlineUpdateJson();
                     updateJson['started'] = false;
                     updateJson['controllers'] = [
@@ -1705,7 +1819,7 @@ void registerLobbyAndProfileTests() {
                     });
                     return 'session';
                   },
-              onJoinOnline: (_, _, _) async {},
+              onJoinOnline: (_, _) async {},
               onEnterOnlineGame: () => enterCalls += 1,
               onRememberStartedSetup: (_, lobbySeats, browserJoinable) {
                 rememberedSeats = lobbySeats;
@@ -1881,7 +1995,7 @@ void registerLobbyAndProfileTests() {
               hostCalls += 1;
               throw const HttpException('{"error": "account sent north"}');
             },
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -1957,9 +2071,9 @@ void registerLobbyAndProfileTests() {
             playerControllers: KolkhozPlayerController.defaultControllers,
             showingRules: false,
             showingOnline: false,
-            onHostOnline: (_, controllers, enterImmediately, _, _) async =>
+            onHostOnline: (controllers, enterImmediately, _, _, _) async =>
                 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) => presetChanges += 1,
             onCustomVariantsChanged: (_) {},
@@ -2020,7 +2134,7 @@ void registerLobbyAndProfileTests() {
             showingOnline: true,
             hostedInviteCode: 'ABCDE',
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {
+            onJoinOnline: (_, _) async {
               throw const SocketException('denied');
             },
             onEnterOnlineGame: () {},
@@ -2077,8 +2191,8 @@ void registerLobbyAndProfileTests() {
               showingRules: false,
               showingOnline: true,
               onHostOnline: (_, _, _, _, _) async => 'session',
-              onJoinOnline: (_, _, _) async {},
-              onMatchmakeOnline: (_, rankedOnly, comradesOnly) async {
+              onJoinOnline: (_, _) async {},
+              onMatchmakeOnline: (rankedOnly, comradesOnly) async {
                 matchmakeCalled = true;
                 matchmakeRankedOnly = rankedOnly;
                 matchmakeComradesOnly = comradesOnly;
@@ -2170,7 +2284,7 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -2226,10 +2340,10 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, inviteCode, _) async {
+            onJoinOnline: (inviteCode, _) async {
               joinedInviteCode = inviteCode;
             },
-            onMatchmakeOnline: (_, _, _) async => 'MATCH',
+            onMatchmakeOnline: (_, _) async => 'MATCH',
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -2292,10 +2406,10 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, inviteCode, _) async {
+            onJoinOnline: (inviteCode, _) async {
               joinedInviteCode = inviteCode;
             },
-            onMatchmakeOnline: (_, _, _) async {
+            onMatchmakeOnline: (_, _) async {
               matchmakeCalls += 1;
               throw const HttpException('{"error": "account sent north"}');
             },
@@ -2392,10 +2506,10 @@ void registerLobbyAndProfileTests() {
             showingRules: false,
             showingOnline: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, inviteCode, _) async {
+            onJoinOnline: (inviteCode, _) async {
               joinedInviteCode = inviteCode;
             },
-            onMatchmakeOnline: (_, _, _) async => 'MATCH',
+            onMatchmakeOnline: (_, _) async => 'MATCH',
             onEnterOnlineGame: () {},
             onPresetChanged: (_) {},
             onCustomVariantsChanged: (_) {},
@@ -2487,7 +2601,7 @@ void registerLobbyAndProfileTests() {
             onlineSessionUpdate: OnlineSessionUpdate.fromJson(updateJson),
             showHostedInviteCode: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onKickOnlinePlayer: (playerID) async => kickedPlayerID = playerID,
             onEnterOnlineGame: () => enterCalls += 1,
             onCancelOnlineGame: () => cancelCalls += 1,
@@ -2555,7 +2669,7 @@ void registerLobbyAndProfileTests() {
             onlineSessionUpdate: OnlineSessionUpdate.fromJson(updateJson),
             showHostedInviteCode: true,
             onHostOnline: (_, _, _, _, _) async => 'session',
-            onJoinOnline: (_, _, _) async {},
+            onJoinOnline: (_, _) async {},
             onKickOnlinePlayer: (playerID) async => kickedPlayerID = playerID,
             onEnterOnlineGame: () => enterCalls += 1,
             onCancelOnlineGame: () => cancelCalls += 1,

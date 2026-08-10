@@ -23,8 +23,6 @@ const commandButtonProminentOuterShadowRadius = 8.0;
 const commandButtonProminentOuterShadowYOffset = 3.0;
 const chromeButtonPrimaryAsset = fieldPlanNavigationActiveFramePath;
 const chromeButtonSecondaryAsset = fieldPlanNavigationInactiveFramePath;
-const chromeButtonPrimaryCurrentAsset = fieldPlanNavigationActiveFramePath;
-const chromeButtonSecondaryCurrentAsset = fieldPlanNavigationInactiveFramePath;
 const chromeIconMutedOpacity = 0.82;
 const chromeIconMutedSaturationMatrix = <double>[
   0.76378,
@@ -887,14 +885,8 @@ class ChromeNineSliceConfig {
 
 ChromeNineSliceConfig? chromeButtonNineSliceConfig(String asset) {
   return switch (asset) {
+    chromeButtonPrimaryAsset ||
     chromeButtonSecondaryAsset => const ChromeNineSliceConfig(
-      left: 32,
-      top: 32,
-      right: 32,
-      bottom: 32,
-      tileSampleSize: 64,
-    ),
-    chromeButtonPrimaryAsset => const ChromeNineSliceConfig(
       left: 32,
       top: 32,
       right: 32,

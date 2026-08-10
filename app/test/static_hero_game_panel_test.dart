@@ -81,12 +81,22 @@ void main() {
       }
     }
     for (final seat in model.table.seats) {
-      final cellarCount =
-          seat.plot.effectiveHiddenCardCount +
-          seat.plot.stacks.fold<int>(
-            0,
-            (total, stack) => total + stack.effectiveHiddenCardCount,
-          );
+      final cellarValue = seat.isViewer
+          ? seat.plot.hidden.fold<int>(0, (total, card) => total + card.value) +
+                seat.plot.stacks.fold<int>(
+                  0,
+                  (total, stack) =>
+                      total +
+                      stack.hidden.fold<int>(
+                        0,
+                        (subtotal, card) => subtotal + card.value,
+                      ),
+                )
+          : seat.plot.effectiveHiddenCardCount +
+                seat.plot.stacks.fold<int>(
+                  0,
+                  (total, stack) => total + stack.effectiveHiddenCardCount,
+                );
       expect(
         find.byKey(Key('player-profile-portrait-${seat.id}')),
         findsOneWidget,
@@ -111,7 +121,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(Key('player-profile-cellar-${seat.id}')),
-          matching: find.text('$cellarCount'),
+          matching: find.text('$cellarValue'),
         ),
         findsOneWidget,
       );
@@ -522,6 +532,45 @@ void main() {
     expect((upperRightTrickCard.dx - viewerTrickCard.dx).abs(), lessThan(2));
     expect(viewerTrickCard.dy, greaterThan(upperRightTrickCard.dy));
   });
+
+  testWidgets('full-bleed player profile can add a comrade', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    _clearImageCache();
+    await _precacheHeroUnderlays(tester);
+
+    final requestedUserIDs = <String>[];
+    final model = _withViewer(
+      fieldPlanFourCardTrickModel(),
+      0,
+      profileUserIDsBySeat: const {2: 'player-2'},
+    );
+    await _pumpBoard(
+      tester,
+      model,
+      currentProfileUserID: 'viewer',
+      onComradeRequestToUser: (userID) async {
+        requestedUserIDs.add(userID);
+      },
+      settle: false,
+    );
+
+    tester
+        .widget<TactileButton>(
+          find.byKey(const Key('player-portrait-2-inspect')),
+        )
+        .onPressed!();
+    await tester.pump();
+
+    final addComrade = tester.widget<TactileButton>(
+      find.byKey(const Key('player-info-comrade-2')),
+    );
+    expect(addComrade.semanticLabel, 'Add Comrade');
+    addComrade.onPressed!();
+    await tester.pump();
+
+    expect(requestedUserIDs, ['player-2']);
+  });
 }
 
 LayoutScenario _scenario(String name) =>
@@ -532,6 +581,7 @@ TableViewModel _withViewer(
   int viewerSeatID, {
   Map<int, int> medalsBySeat = const {},
   Map<int, String> namesBySeat = const {},
+  Map<int, String?> profileUserIDsBySeat = const {},
   Map<int, PlotState> plotsBySeat = const {},
   List<Job>? jobs,
   SelectionState? selection,
@@ -563,7 +613,9 @@ TableViewModel _withViewer(
             bankedMedals: seat.bankedMedals,
             visibleScore: seat.visibleScore,
             profileStats: seat.profileStats,
-            profileUserID: seat.profileUserID,
+            profileUserID: profileUserIDsBySeat.containsKey(seat.id)
+                ? profileUserIDsBySeat[seat.id]
+                : seat.profileUserID,
             statusText: seat.statusText,
           ),
       ],
@@ -587,6 +639,11 @@ Future<void> _pumpBoard(
   WidgetTester tester,
   TableViewModel model, {
   ValueChanged<LegalAction>? onAction,
+  String? currentProfileUserID,
+  Set<String> comradeUserIDs = const {},
+  Set<String> incomingComradeRequestUserIDs = const {},
+  Set<String> outgoingComradeRequestUserIDs = const {},
+  Future<void> Function(String userID)? onComradeRequestToUser,
   bool settle = true,
   TextScaler textScaler = TextScaler.noScaling,
 }) async {
@@ -605,6 +662,11 @@ Future<void> _pumpBoard(
               appearance: KolkhozAppearance.light,
               animationSpeed: GameAnimationSpeed.instant,
               onAction: onAction,
+              currentProfileUserID: currentProfileUserID,
+              comradeUserIDs: comradeUserIDs,
+              incomingComradeRequestUserIDs: incomingComradeRequestUserIDs,
+              outgoingComradeRequestUserIDs: outgoingComradeRequestUserIDs,
+              onComradeRequestToUser: onComradeRequestToUser,
             ),
           ),
         ),
@@ -699,7 +761,7 @@ void _expectTrickCardGaps(WidgetTester tester) {
 void _expectTrickCardsInsidePlayfield(WidgetTester tester) {
   final playfield = _visualRect(
     tester,
-    find.byKey(const Key('production-static-hero-brigade')),
+    find.byKey(const Key('static-hero-brigade-content')),
   );
   for (final cardID in ['sunflower-8', 'potato-10', 'wheat-12', 'beet-6']) {
     final card = _trickCardVisualRect(tester, cardID);
@@ -731,7 +793,7 @@ void _expectPlotZonesAnchoredToProfiles(WidgetTester tester) {
   const gap = 2.0;
   final playfield = _visualRect(
     tester,
-    find.byKey(const Key('production-static-hero-brigade')),
+    find.byKey(const Key('static-hero-brigade-content')),
   );
   final plotPadding = 4 * (playfield.height / 410).clamp(0.45, 1);
   for (final (seatID, cardID) in [
@@ -779,7 +841,7 @@ void _expectPlotZonesAnchoredToProfiles(WidgetTester tester) {
 void _expectTrickLayoutVerticallyCentered(WidgetTester tester) {
   final playfield = _visualRect(
     tester,
-    find.byKey(const Key('production-static-hero-brigade')),
+    find.byKey(const Key('static-hero-brigade-content')),
   );
   final top = math.min(
     _trickCardVisualRect(tester, 'sunflower-8').top,
@@ -795,7 +857,7 @@ void _expectTrickLayoutVerticallyCentered(WidgetTester tester) {
 void _expectTrickProfileHorizontalGaps(WidgetTester tester) {
   final playfield = _visualRect(
     tester,
-    find.byKey(const Key('production-static-hero-brigade')),
+    find.byKey(const Key('static-hero-brigade-content')),
   );
   final minimumGap = 8 * (playfield.height / 410).clamp(0.45, 1);
   for (final (seatID, cardID) in [(2, 'sunflower-8'), (1, 'wheat-12')]) {

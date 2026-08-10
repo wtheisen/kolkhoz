@@ -244,6 +244,15 @@ void main() {
       ),
       findsNWidgets(3),
     );
+    for (final label in const ['CLASSIC', 'HARVEST', 'GRANARY', 'WINTER']) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is DisplayText && widget.text == label,
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.byIcon(Icons.check), findsOneWidget);
     await tester.tap(find.byTooltip('Harvest (locked)'));
     expect(selected, isNull);
   });
