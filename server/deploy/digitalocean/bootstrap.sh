@@ -88,7 +88,7 @@ if ! $apply; then
   echo "DRY RUN: would clone/update $repo at requested ref into $ROOT"
   echo "DRY RUN: would read server credentials from $env_source without displaying values"
   $migrating && echo "DRY RUN: would migrate the existing production installation to the kolkhoz-server namespace"
-  echo "DRY RUN: would apply ten server schemas, then retire legacy local auth objects"
+  echo "DRY RUN: would apply ten server schemas"
   echo "DRY RUN: would install capped Redis on 127.0.0.1:$REDIS_PORT and the server on 127.0.0.1:$PORT"
   echo "DRY RUN: would keep detailed diagnostics host-local and install a least-privilege admin restart service"
   exit 0
@@ -113,7 +113,6 @@ id "$ADMIN_USER" >/dev/null 2>&1 || useradd --system --user-group --home-dir /no
 if [ "$env_source" != "$SERVER_ENV" ]; then
   install -o root -g root -m 0600 "$env_source" "$SERVER_ENV"
 fi
-sed -i '/^KOLKHOZ_SUPABASE_/d' "$SERVER_ENV"
 install -d -o root -g "$RUN_USER" -m 0750 /etc/kolkhoz-server
 admin_env_tmp=$(mktemp)
 for key in DATABASE_URL KOLKHOZ_ADMIN_USER_IDS; do
@@ -158,8 +157,6 @@ database_url=$(sed -n 's/^DATABASE_URL=//p' "$SERVER_ENV" | tail -n 1)
 for schema in profile_schema.sql postgres_schema.sql lobby_schema.sql distributed_schema.sql command_schema.sql population_schema.sql notifications_schema.sql commerce_schema.sql tournament_schema.sql identity_schema.sql; do
   DATABASE_URL="$database_url" psql "$database_url" -v ON_ERROR_STOP=1 -f "$ROOT/server/$schema" >/dev/null
 done
-DATABASE_URL="$database_url" psql "$database_url" -v ON_ERROR_STOP=1 \
-  -f "$here/retire_legacy_auth.sql" >/dev/null
 unset database_url
 
 install -d -o redis -g redis "$REDIS_DIR"
@@ -182,10 +179,6 @@ install -o root -g root -m 0644 "$here/Caddyfile" /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
 systemctl reload caddy
 systemctl daemon-reload
-systemctl disable --now kolkhoz-unconfirmed-account-cleanup.timer kolkhoz-unconfirmed-account-cleanup.service 2>/dev/null || true
-rm -f /etc/systemd/system/kolkhoz-unconfirmed-account-cleanup.service /etc/systemd/system/kolkhoz-unconfirmed-account-cleanup.timer
-systemctl daemon-reload
-
 rollback_needed=false
 rollback_legacy() {
   if $rollback_needed; then
