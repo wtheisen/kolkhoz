@@ -280,7 +280,7 @@ _PROFILE_COLUMNS = """
 
 
 class PostgresSocialRepository:
-    """Pooled PostgreSQL adapter for existing Supabase profile/social tables."""
+    """Pooled PostgreSQL adapter for server-owned profile and social tables."""
 
     def __init__(
         self,

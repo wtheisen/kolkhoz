@@ -55,9 +55,7 @@ services:
       POSTGRES_DB: kolkhoz
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ../../../supabase:/schema/supabase:ro
       - ../../:/schema/server:ro
-      - ./postgres/00-bootstrap.sql:/docker-entrypoint-initdb.d/00-bootstrap.sql:ro
       - ./postgres/10-schema.sh:/docker-entrypoint-initdb.d/10-schema.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kolkhoz -d kolkhoz && psql -U kolkhoz -d kolkhoz -Atqc 'select count(*) from server_sessions' >/dev/null"]

@@ -122,8 +122,8 @@ create table if not exists server_recovery_emails (
         check (normalized_email = lower(trim(normalized_email)))
 );
 
--- Copy confirmed legacy recovery addresses before Supabase Auth is retired. Dynamic
--- SQL keeps this migration valid for fresh installations that have no auth schema.
+-- Copy confirmed legacy recovery addresses before the imported local auth schema
+-- is retired. Dynamic SQL keeps fresh installations without that schema valid.
 do $$
 begin
   if to_regclass('auth.users') is not null then

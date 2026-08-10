@@ -56,7 +56,7 @@ fencing remain the final stale-owner safety boundary.
 | `kolkhoz_server/lifecycle.py` | Fenced provisioning/deletion saga reconciliation after process failure |
 | `kolkhoz_server/metrics.py`, `observability/` | Bounded Prometheus metrics, starter SLOs, and alerts |
 | `kolkhoz_server/production.py` | PostgreSQL/Redis composition and ASGI process lifecycle |
-| `*_schema.sql` | Event, lobby, lease, command, and population PostgreSQL schemas |
+| `*_schema.sql` | Profile, event, lobby, lease, command, and population PostgreSQL schemas |
 | `deploy/` | Uvicorn/systemd environment, dependencies, and deployment guide |
 | `deploy/staging/` | Real multi-role Compose topology, smoke test, and chaos drill |
 | `tools/` | Disposable PostgreSQL schema smoke test and scale/failure harness |

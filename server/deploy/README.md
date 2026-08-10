@@ -12,6 +12,7 @@ From a checked-out release at `/opt/kolkhoz-server`:
 python3 -m venv /opt/kolkhoz-server/.venv
 /opt/kolkhoz-server/.venv/bin/pip install --only-binary :all: --require-hashes \
   -r server/deploy/requirements.lock
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/profile_schema.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/postgres_schema.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/lobby_schema.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/distributed_schema.sql
@@ -84,9 +85,9 @@ disposable local PostgreSQL container (never the configured production database)
 server/tools/postgres_smoke.sh
 ```
 
-The smoke applies the existing Supabase migration history, applies every new server
-schema twice to prove rerunnability, and exercises game/event, lobby, lease, command,
-population, and result writes. Docker is the only host dependency.
+The smoke applies every server schema twice to prove clean-install ordering and
+rerunnability, then exercises profile, game/event, lobby, lease, command, population,
+and result writes. Docker is the only host dependency.
 
 ## Capacity settings
 

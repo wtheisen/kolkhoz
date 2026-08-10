@@ -28,7 +28,7 @@ assert 'cp -a "$LEGACY_REDIS_DIR/." "$REDIS_DIR/"' in bootstrap
 assert 'mv "$LEGACY_ROOT" "$ARCHIVE_ROOT"' in bootstrap
 assert 'userdel "$LEGACY_RUN_USER"' in bootstrap
 assert "KOLKHOZ_ONLINE_DATABASE_URL" not in bootstrap
-assert bootstrap.count("_schema.sql") == 9
+assert bootstrap.count("_schema.sql") == 10
 assert "--apply" in bootstrap and "DRY RUN:" in bootstrap
 assert bootstrap.index('cd "$ROOT"') < bootstrap.index(
     "from engine.python.kolkhoz_c_engine"

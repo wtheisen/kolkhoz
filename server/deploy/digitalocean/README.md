@@ -21,7 +21,7 @@ the production environment from `/etc/kolkhoz-server.env` without displaying it.
 
 The installer reads normalized database, Redis, and production Supabase authentication
 settings, including `KOLKHOZ_SUPABASE_SECRET_KEY`, from
-`/etc/kolkhoz-server.env` without printing values. The nine server
+`/etc/kolkhoz-server.env` without printing values. The ten server
 schemas are applied explicitly with `ON_ERROR_STOP`; application startup never migrates
 the database.
 

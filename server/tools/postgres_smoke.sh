@@ -35,37 +35,8 @@ psql_stdin() {
     -v ON_ERROR_STOP=1 "$@"
 }
 
-# Vanilla PostgreSQL does not provide the small auth surface referenced by the
-# existing Supabase migrations. This is deliberately only a disposable test shim.
-psql_stdin <<'SQL'
-create schema auth;
-create role anon nologin;
-create role authenticated nologin;
-create table auth.users (
-    id uuid primary key,
-    aud varchar(255),
-    role varchar(255),
-    email varchar(255),
-    email_confirmed_at timestamptz,
-    raw_app_meta_data jsonb,
-    raw_user_meta_data jsonb,
-    created_at timestamptz,
-    updated_at timestamptz,
-    is_sso_user boolean default false,
-    is_anonymous boolean default false
-);
-create function auth.uid() returns uuid language sql stable
-as $$ select null::uuid $$;
-create publication supabase_realtime;
-SQL
-
-# Apply the deployed Supabase history first. -1 is important because the bot
-# seed migration intentionally uses an ON COMMIT DROP temporary table.
-while IFS= read -r migration; do
-  psql_stdin -1 < "$migration" >/dev/null
-done < <(find "$ROOT/supabase/migrations" -name '*.sql' -type f | sort)
-
 schemas=(
+  server/profile_schema.sql
   server/postgres_schema.sql
   server/lobby_schema.sql
   server/distributed_schema.sql
@@ -90,8 +61,6 @@ done
 # database-side smoke: game/event CAS, lobby/seat query, ownership fencing,
 # population coordination, command receipts, and exactly-once result metadata.
 psql_stdin <<'SQL'
-insert into auth.users (id, email, created_at, updated_at)
-values ('10000000-0000-4000-8000-000000000001', 'smoke@kolkhoz.local', now(), now());
 begin;
 insert into server_players (id)
 values ('10000000-0000-4000-8000-000000000001');
